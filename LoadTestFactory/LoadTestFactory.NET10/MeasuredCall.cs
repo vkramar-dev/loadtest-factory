@@ -15,7 +15,8 @@ public static class MeasuredCall
             return;
         }
 
-        int callId = GlobalState.IdResolver.GetOrAdd(name, static _ => GlobalState.NextId());
+        int callId = GlobalState.IdResolver.GetOrAdd(
+            name, static _ => GlobalState.NextId());
 
         long start = Stopwatch.GetTimestamp();
 
@@ -40,13 +41,14 @@ public static class MeasuredCall
 
     public static async Task<T> AsyncRun<T>(string name, Func<Task<T>> testCallHandler)
     {
-        int callId = GlobalState.IdResolver.GetOrAdd(name, static _ => GlobalState.NextId());
-
         MetricsCollector collector = MetricsCollector.Current.Value;
         if (collector == null)
         {
             return await testCallHandler();
         }
+
+        int callId = GlobalState.IdResolver.GetOrAdd(
+            name, static _ => GlobalState.NextId());
 
         T result;
         long start = Stopwatch.GetTimestamp();
