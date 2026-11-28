@@ -124,7 +124,7 @@ internal static class ConsoleOutput
         }
     }
 
-    internal static void WriteProgress(LoadTestProgressEventArgs progress, bool measureScenarios)
+    internal static void WriteProgress(LoadTestProgressEventArgs progress)
     {
         string phase = progress.Phase switch
         {
@@ -137,7 +137,7 @@ internal static class ConsoleOutput
         string duration = FormatElapsed(progress.Duration);
         string line = $"[{phase,-11}] {elapsed} / {duration} ({progress.Percentage,5:F1}%)";
 
-        if (measureScenarios && progress.Phase != LoadTestPhase.Warmup)
+        if (progress.Phase != LoadTestPhase.Warmup)
         {
             line += $" | Executions: {progress.Completed:N0} | Failures: {progress.Failed:N0}";
             line += progress.Phase == LoadTestPhase.Completed

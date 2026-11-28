@@ -61,7 +61,7 @@ public sealed class SteppedLoadTestResult
         sb.AppendLine(new string('-', 60));
         sb.AppendLine($"Maximum workers: {ParallelAmount:N0} | Steps: {StepAmount:N0} | Duration: {MeasurementDuration.TotalSeconds:N0} sec");
 
-        if (Steps.Any(step => step.Scenarios.Any(s => s.MeasureScenario)))
+        if (Steps.Count > 0)
             AppendStatistics(sb, "OVERALL (latency in ms)",
                 Steps.Select(step => (step.ParallelAmount, step.OverallStatistics)), true);
 
@@ -72,7 +72,6 @@ public sealed class SteppedLoadTestResult
             for (int i = 0; i < Steps[0].Scenarios.Count; ++i)
             {
                 var scenario = Steps[0].Scenarios[i];
-                if (!scenario.MeasureScenario) continue;
                 int index = i;
                 AppendStatistics(sb, $"SCENARIO: {scenario.Name} (weight: {scenario.Weight}, latency in ms)",
                     Steps.Select(step => (step.ParallelAmount, step.Scenarios[index].Statistics)), false);

@@ -45,7 +45,7 @@ static TestScenario<int> CreateScenario(string name, int weight)
 
             await Task.Delay(2);
             //await Task.CompletedTask;
-        }, false
+        }
     );
 }
 
@@ -65,7 +65,7 @@ static TestScenario<int> CreateScenario2(string name, int weight)
 
         await MeasuredCall.AsyncRun("test-003", () => Task.Delay(1));
         //await Task.CompletedTask;
-    }, true
+    }
     );
 }
 
@@ -85,6 +85,6 @@ static TestScenario<int> CreateScenario3(string name, int weight)
             await MeasuredCall.AsyncRun("test-002", () => Task.CompletedTask);
     })
 );
-    }, true
+    }
     );
 }

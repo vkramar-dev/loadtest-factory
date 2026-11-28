@@ -77,7 +77,6 @@ internal sealed class LoadTestContext<T>
         CancellationToken cancellationToken)
     {
         ParallelContexts = parallelContexts;
-        ParallelAmount = parallelContexts.Length;
         WarmupInSeconds = warmupInSeconds;
         DurationInSeconds = durationInSeconds;
         Scenarios = scenarios;
@@ -88,7 +87,9 @@ internal sealed class LoadTestContext<T>
 
     internal void InitializeAndStartApp(int? stepAmount = null)
     {
-        ValidateParams(ParallelContexts, WarmupInSeconds, DurationInSeconds, Scenarios, WorkingDirectory);
+        ValidateParams(ParallelContexts, WarmupInSeconds, DurationInSeconds, Scenarios, WorkingDirectory, stepAmount);
+
+        ParallelAmount = ParallelContexts.Length;
 
         GlobalState.SetPathToFolder(GetPathToFolder(WorkingDirectory));
 
@@ -121,7 +122,8 @@ internal sealed class LoadTestContext<T>
         int warmupInSeconds,
         int durationInSeconds,
         TestScenario<T>[] scenarios,
-        string workingDirectory = null)
+        string workingDirectory,
+        int? stepAmount)
     {
         const int MaxDurationInSeconds = 24 * 60 * 60;
 
@@ -134,6 +136,15 @@ internal sealed class LoadTestContext<T>
 
         ArgumentOutOfRangeException.ThrowIfLessThan(durationInSeconds, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(durationInSeconds, MaxDurationInSeconds);
+
+        if (stepAmount.HasValue)
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(stepAmount.Value, 1, nameof(stepAmount));
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(stepAmount.Value, parallelContexts.Length, nameof(stepAmount));
+
+            if (durationInSeconds / stepAmount.Value < 5)
+                throw new ArgumentException("Each load step must last at least 5 seconds.", nameof(durationInSeconds));
+        }
 
         ArgumentNullException.ThrowIfNull(scenarios);
         if (scenarios.Length == 0)
@@ -195,8 +206,7 @@ internal sealed class LoadTestContext<T>
         OverallStartedAt = Stopwatch.GetTimestamp();
 
         ProgressMonitor = new LoadTestProgressMonitor(Collectors, RunStartTimestamp,
-            MeasurementStartTimestamp, MeasurementEndTimestamp, DurationInSeconds, IsConsoleOutput,
-            Scenarios.Any(scenario => scenario.MeasureScenario));
+            MeasurementStartTimestamp, MeasurementEndTimestamp, DurationInSeconds, IsConsoleOutput);
 
         ProgressMonitor.Start();
     }

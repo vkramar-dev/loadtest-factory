@@ -18,8 +18,18 @@ internal sealed class TestRun : IDisposable
 
     public TestRun()
     {
-        Collector = new MetricsCollector(0, directory.FullName);
-        MetricsCollector.Current.Value = Collector;
+        GlobalState.CaptureState();
+        try
+        {
+            Collector = new MetricsCollector(0, directory.FullName);
+            MetricsCollector.Current.Value = Collector;
+        }
+        catch
+        {
+            GlobalState.ReleaseState();
+            directory.Delete(recursive: true);
+            throw;
+        }
     }
 
     public Task<MetricsProcessingResult> ReadAsync(params TestScenario<int>[] scenarios)
@@ -39,7 +49,15 @@ internal sealed class TestRun : IDisposable
     public void Dispose()
     {
         MetricsCollector.Current.Value = previous;
-        Collector.Dispose();
-        directory.Delete(recursive: true);
+        try
+        {
+            Collector.Dispose();
+            directory.Delete(recursive: true);
+        }
+        finally
+        {
+            // Direct collector tests bypass LoadTestRunner; release its registry here.
+            GlobalState.ReleaseState();
+        }
     }
 }

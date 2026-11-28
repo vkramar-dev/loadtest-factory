@@ -38,7 +38,7 @@ internal static class MetricsProcessor
         {
             TestScenario<T> scenario = scenarios[i];
             ScenarioAccumulator stats = new(scenario.Name, scenario.Weight, measurementSeconds,
-                measurementStartTimestamp, scenario.MeasureScenario);
+                measurementStartTimestamp);
             if (!byId.TryAdd(scenario.Id, stats))
                 throw new ArgumentException($"Duplicate scenario ID: {scenario.Id}.", nameof(scenarios));
 
@@ -79,20 +79,14 @@ internal static class MetricsProcessor
         for (int i = 0; i < scenarioStats.Length; ++i)
         {
             ScenarioAccumulator scenario = scenarioStats[i];
-            if (scenario.MeasureExecutions)
-            {
-                overall.MergeFrom(scenario.Normal);
-                overallTail.MergeFrom(scenario.Tail);
-            }
+            overall.MergeFrom(scenario.Normal);
+            overallTail.MergeFrom(scenario.Tail);
 
             results[i] = new ScenarioResult
             {
                 Name = scenario.Name,
                 Weight = scenario.Weight,
-                MeasureScenario = scenario.MeasureExecutions,
-                Statistics = scenario.MeasureExecutions
-                    ? scenario.Normal.BuildExecutionStatistics(measurementSeconds)
-                    : new ExecutionStatistics { Errors = scenario.Normal.BuildErrors() },
+                Statistics = scenario.Normal.BuildExecutionStatistics(measurementSeconds),
                 CompletionTail = scenario.Tail.BuildCompletionTail()
             };
         }
@@ -127,7 +121,7 @@ internal static class MetricsProcessor
         int stepSeconds = durationSeconds / stepAmount;
         int stepWorkers = parallelAmount / stepAmount;
         var calls = MeasuredCall.GetRegisteredCalls();
-        var definitions = scenarios.Select(x => (x.Id, x.Name, x.Weight, x.MeasureScenario)).ToArray();
+        var definitions = scenarios.Select(x => (x.Id, x.Name, x.Weight)).ToArray();
         StepBucket[] steps = new StepBucket[stepAmount];
         for (int i = 0; i < steps.Length; ++i)
         {
@@ -172,7 +166,7 @@ internal static class MetricsProcessor
 
         internal StepBucket(int number, int workers, int duration, int offset,
             long origin, DateTimeOffset utc,
-            (int Id, string Name, int Weight, bool MeasureScenario)[] scenarios,
+            (int Id, string Name, int Weight)[] scenarios,
             KeyValuePair<string, int>[] calls)
         {
             _number = number;
@@ -191,7 +185,7 @@ internal static class MetricsProcessor
             {
                 var item = scenarios[i];
                 var accumulator = new ScenarioAccumulator(item.Name, item.Weight,
-                    _seconds, _start, item.MeasureScenario, sparseHistogram: true);
+                    _seconds, _start, sparseHistogram: true);
                 _byId.Add(item.Id, accumulator);
                 _scenarios[i] = accumulator;
             }
@@ -211,11 +205,8 @@ internal static class MetricsProcessor
 
             if (m.StartAt < _start)
             {
-                if (item.MeasureExecutions)
-                {
-                    if (item.IsMeasuredCall) ++_excludedCalls;
-                    else ++_excludedScenarios;
-                }
+                if (item.IsMeasuredCall) ++_excludedCalls;
+                else ++_excludedScenarios;
                 // Excluded failures remain visible, without affecting stable statistics.
                 if (errorType != null)
                 {
@@ -230,10 +221,7 @@ internal static class MetricsProcessor
             }
 
             StatisticsAccumulator destination = finishedAt < _end ? item.Normal : item.Tail;
-            if (item.MeasureExecutions)
-                destination.Record(in m, finishedAt, item.Name, errorType);
-            else if (errorType != null)
-                destination.RecordError(errorType, finishedAt);
+            destination.Record(in m, finishedAt, item.Name, errorType);
         }
 
         internal LoadTestStepResult Build()
@@ -244,16 +232,12 @@ internal static class MetricsProcessor
             for (int i = 0; i < scenarios.Length; ++i)
             {
                 var item = _scenarios[i];
-                if (item.MeasureExecutions)
-                {
-                    overall.MergeFrom(item.Normal);
-                    tail.MergeFrom(item.Tail);
-                }
+                overall.MergeFrom(item.Normal);
+                tail.MergeFrom(item.Tail);
                 scenarios[i] = new ScenarioResult
                 {
-                    Name = item.Name, Weight = item.Weight, MeasureScenario = item.MeasureExecutions,
-                    Statistics = item.MeasureExecutions ? item.Normal.BuildExecutionStatistics(_seconds, _measurementSeconds)
-                        : new ExecutionStatistics { Errors = item.Normal.BuildErrors() },
+                    Name = item.Name, Weight = item.Weight,
+                    Statistics = item.Normal.BuildExecutionStatistics(_seconds, _measurementSeconds),
                     CompletionTail = item.Tail.BuildCompletionTail()
                 };
             }
@@ -375,13 +359,6 @@ internal static class MetricsProcessor
             StatisticsAccumulator destination = finishedAt < measurementEnd
                 ? scenario.Normal : scenario.Tail;
 
-            if (!scenario.MeasureExecutions)
-            {
-                if (errorType != null)
-                    destination.RecordError(errorType, finishedAt);
-                continue;
-            }
-
             destination.Record(in measurement, finishedAt, scenario.Name, errorType);
         }
     }
@@ -390,19 +367,17 @@ internal static class MetricsProcessor
     {
         internal readonly string Name;
         internal readonly int Weight;
-        internal readonly bool MeasureExecutions;
         internal readonly bool IsMeasuredCall;
         internal readonly StatisticsAccumulator Normal;
         internal readonly StatisticsAccumulator Tail;
 
-        internal ScenarioAccumulator(string name, int weight, int seconds, long start, bool measureExecutions = true,
+        internal ScenarioAccumulator(string name, int weight, int seconds, long start,
             bool sparseHistogram = false, bool isMeasuredCall = false)
         {
             Name = name;
             Weight = weight;
-            MeasureExecutions = measureExecutions;
             IsMeasuredCall = isMeasuredCall;
-            Normal = new StatisticsAccumulator(seconds, start, measureExecutions, sparseHistogram);
+            Normal = new StatisticsAccumulator(seconds, start, true, sparseHistogram);
             Tail = new StatisticsAccumulator(0, start, false, sparseHistogram);
         }
     }

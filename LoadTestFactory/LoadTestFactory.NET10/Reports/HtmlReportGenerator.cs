@@ -53,7 +53,7 @@ public static class HtmlReportGenerator
     {
         ExecutionStatistics overall = result.OverallStatistics ?? new();
         TestEnvironment env = result.Environment;
-        var scenarios = (result.Scenarios ?? []).Where(s => s?.MeasureScenario == true).ToArray();
+        var scenarios = (result.Scenarios ?? []).Where(s => s != null).ToArray();
         var warnings = (result.Warnings ?? []).Where(w => w != null)
             .Select(w => new { code = w.DisplayCode, message = w.Message }).ToArray();
         GCPause[] pauses = (result.GcPauses ?? []).ToArray();

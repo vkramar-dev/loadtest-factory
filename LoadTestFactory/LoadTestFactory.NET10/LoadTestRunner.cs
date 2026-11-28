@@ -134,12 +134,6 @@ public static class LoadTestRunner
         bool consoleOutput = true,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(parallelContexts);
-        ArgumentOutOfRangeException.ThrowIfLessThan(stepAmount, 1);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(stepAmount, parallelContexts.Length);
-        if (durationInSeconds / stepAmount < 5)
-            throw new ArgumentException("Each load step must last at least 5 seconds.", nameof(durationInSeconds));
-
         GlobalState.CaptureState();
 
         LoadTestContext<T> ctx = null;

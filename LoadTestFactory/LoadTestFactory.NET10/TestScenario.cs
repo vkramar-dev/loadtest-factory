@@ -2,14 +2,13 @@
 
 public sealed class TestScenario<T>
 {
-    public TestScenario(string name, int weight, TestHandler<T> methodHandler, bool measureScenario = true)
+    public TestScenario(string name, int weight, TestHandler<T> methodHandler)
     {
         Name = name;
         OriginalWeight = weight;
         Weight = weight;
         MethodHandler = methodHandler;
         Id = GlobalState.NextId();
-        MeasureScenario = measureScenario;
 
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual<int>(weight, 0, nameof(weight));
         ArgumentOutOfRangeException.ThrowIfGreaterThan<int>(weight, 100, nameof(weight));
@@ -24,8 +23,6 @@ public sealed class TestScenario<T>
     public int Weight { get; private set; }
 
     public TestHandler<T> MethodHandler { get; init; }
-
-    public bool MeasureScenario { get; init; }
 
     public void ReduceWeight(int divisor)
     {

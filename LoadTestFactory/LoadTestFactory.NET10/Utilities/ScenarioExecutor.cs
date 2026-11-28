@@ -23,17 +23,6 @@ internal static class ScenarioExecutor
         MetricsCollector collector,
         long measurementEndTimestamp)
     {
-        if (!scenario.MeasureScenario)
-        {
-            Exception ex = await scenario.ExecuteSafeAsync(context);
-            if (ex != null)
-            {
-                Measurement errorMeasure = new(scenario.Id, Stopwatch.GetTimestamp(), 0);
-                collector.AddMeasurementWithError(ref errorMeasure, ex.GetType().Name);
-            }
-            return;
-        }
-
         long start = Stopwatch.GetTimestamp();
 
         Exception error = await scenario.ExecuteSafeAsync(context);

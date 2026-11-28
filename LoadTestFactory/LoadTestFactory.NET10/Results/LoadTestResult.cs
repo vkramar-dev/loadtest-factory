@@ -112,7 +112,7 @@ public sealed class LoadTestResult
         {
             foreach (ScenarioResult scenario in Scenarios)
             {
-                if (scenario?.MeasureScenario != true)
+                if (scenario == null)
                     continue;
 
                 ExecutionStatistics stats = scenario.Statistics ?? new();

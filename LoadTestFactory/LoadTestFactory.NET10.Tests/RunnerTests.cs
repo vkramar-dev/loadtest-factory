@@ -5,15 +5,17 @@ namespace LoadTestFactory.Tests;
 public class RunnerTests
 {
     [Fact]
-    public async Task Public_runner_reports_unmeasured_scenario_errors_and_awaited_call_failures()
+    public async Task Public_runner_reports_scenario_errors_and_awaited_call_failures()
     {
         const string callName = "runner.call";
+        int calls = 0;
         var scenario = new TestScenario<int>("runner.scenario", 1, _ =>
             MeasuredCall.AsyncRun(callName, async () =>
             {
+                calls++;
                 await Task.Delay(5);
                 throw new ApplicationException();
-            }), measureScenario: false);
+            }));
         DirectoryInfo directory = Directory.CreateTempSubdirectory("lte-runner-");
         try
         {
@@ -21,13 +23,24 @@ public class RunnerTests
                 workingDirectory: directory.FullName, consoleOutput: false);
             var outer = Assert.Single(report.Scenarios);
             var inner = Assert.Single(report.MeasuredCalls, c => c.Name == callName);
-            Assert.Equal(0L, report.OverallStatistics.TotalCount);
-            Assert.Equal(0L, outer.Statistics.TotalCount);
+            Assert.True(calls > 0);
+            Assert.Equal((long)calls, outer.Statistics.TotalCount + outer.CompletionTail.TotalCount);
+            Assert.Equal((long)calls, outer.Statistics.FailedCount + outer.CompletionTail.FailedCount);
+            Assert.Equal(0L, outer.Statistics.SuccessCount + outer.CompletionTail.SuccessCount);
+            Assert.Equal(outer.Statistics.TotalCount, report.OverallStatistics.TotalCount);
+            Assert.Equal(outer.Statistics.FailedCount, report.OverallStatistics.FailedCount);
+            Assert.Equal(outer.CompletionTail.TotalCount, report.CompletionTail.TotalCount);
+            Assert.Equal(outer.CompletionTail.FailedCount, report.CompletionTail.FailedCount);
+            if (outer.Statistics.TotalCount > 0)
+                Assert.Equal(100d, report.OverallStatistics.FailureRate);
+
             // The nested call and its parent may finish on opposite sides of the deadline.
             var errors = outer.Statistics.Errors.Concat(outer.CompletionTail.Errors).ToArray();
             Assert.NotEmpty(errors);
             Assert.All(errors, e => Assert.Equal(nameof(ApplicationException), e.ExceptionType));
-            Assert.Equal(errors.Sum(e => e.Count), inner.Statistics.FailedCount + inner.CompletionTail.FailedCount);
+            Assert.Equal((long)calls, errors.Sum(e => e.Count));
+            Assert.Equal((long)calls, inner.Statistics.TotalCount + inner.CompletionTail.TotalCount);
+            Assert.Equal((long)calls, inner.Statistics.FailedCount + inner.CompletionTail.FailedCount);
             Assert.Equal(0L, inner.Statistics.SuccessCount + inner.CompletionTail.SuccessCount);
             Assert.Contains("ERRORS BY SCENARIO", report.ToString());
             Assert.Single(directory.GetFiles("*.html"));
@@ -121,18 +134,18 @@ public class RunnerTests
     }
 
     [Fact]
-    public async Task Null_and_empty_context_arrays_are_rejected()
+    public async Task Null_context_array_is_rejected()
     {
-        TestScenario<int>[] scenarios =
-        [
-            new("Test Scenario", 1, async context =>
-            {
-                await Task.CompletedTask;
-            })
-        ];
+        TestScenario<int>[] scenarios = [new("Test Scenario", 1, _ => Task.CompletedTask)];
 
         await Assert.ThrowsAsync<ArgumentNullException>(() =>
             LoadTestRunner.RunAsync<int>(null, 0, 1, scenarios, consoleOutput: false));
+    }
+
+    [Fact]
+    public async Task Empty_context_array_is_rejected()
+    {
+        TestScenario<int>[] scenarios = [new("Test Scenario", 1, _ => Task.CompletedTask)];
 
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
             LoadTestRunner.RunAsync(Array.Empty<int>(), 0, 1, scenarios, consoleOutput: false));
