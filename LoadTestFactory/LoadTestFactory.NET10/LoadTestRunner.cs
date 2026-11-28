@@ -36,11 +36,13 @@ public static class LoadTestRunner
     {
         GlobalState.CaptureState();
 
-        LoadTestContext<T> ctx = new LoadTestContext<T>(parallelContexts, warmupInSeconds, durationInSeconds,
-                scenarios, workingDirectory, consoleOutput, cancellationToken);
+        LoadTestContext<T> ctx = null;
 
         try
         {
+            ctx = new LoadTestContext<T>(parallelContexts, warmupInSeconds, durationInSeconds,
+                scenarios, workingDirectory, consoleOutput, cancellationToken);
+
             ctx.InitializeAndStartApp();
 
             ctx.StartMonitoringGC();
@@ -112,7 +114,8 @@ public static class LoadTestRunner
         {
             try
             {
-                await ctx.CleanUp();
+                if (ctx != null)
+                    await ctx.CleanUp();
             }
             finally
             {
@@ -139,11 +142,13 @@ public static class LoadTestRunner
 
         GlobalState.CaptureState();
 
-        LoadTestContext<T> ctx = new LoadTestContext<T>(parallelContexts, warmupInSeconds, durationInSeconds,
-                scenarios, workingDirectory, consoleOutput, cancellationToken);
+        LoadTestContext<T> ctx = null;
 
         try
         {
+            ctx = new LoadTestContext<T>(parallelContexts, warmupInSeconds, durationInSeconds,
+                scenarios, workingDirectory, consoleOutput, cancellationToken);
+
             ctx.InitializeAndStartApp(stepAmount);
 
             ctx.StartMonitoringGC();
@@ -225,7 +230,8 @@ public static class LoadTestRunner
         {
             try
             {
-                await ctx.CleanUp();
+                if (ctx != null)
+                    await ctx.CleanUp();
             }
             finally
             {

@@ -29,7 +29,7 @@ unsafe internal sealed class MetricsCollector : IDisposable
     private long _completedMeasurementCount;
     private int _disposed;
     private string _pathToFolder;
-    private object _lock = new ();
+    private object _lock = new();
 
     public MetricsCollector(int collectorNumber, string pathToFolder)
     {
@@ -47,11 +47,13 @@ unsafe internal sealed class MetricsCollector : IDisposable
 
     public void AddMeasurement(ref Measurement measurement)
     {
+
         if (_completed)
             throw new InvalidOperationException("Cannot add measurements after collector completion.");
 
         lock (_lock)
         {
+
             if (_index == Capacity)
             {
                 HandleMemoryDepleting();
@@ -64,19 +66,22 @@ unsafe internal sealed class MetricsCollector : IDisposable
     public void AddMeasurementWithError(ref Measurement measurement, string error)
     {
         int errorCode = 0;
-        for (int i = 1; i < ResultTypes.Count; ++i)
+        lock (_lock)
         {
-            if (ResultTypes[i] == error)
+            for (int i = 1; i < ResultTypes.Count; ++i)
             {
-                errorCode = i;
-                break;
+                if (ResultTypes[i] == error)
+                {
+                    errorCode = i;
+                    break;
+                }
             }
-        }
 
-        if (errorCode == 0)
-        {
-            ResultTypes.Add(error);
-            errorCode = ResultTypes.Count - 1;
+            if (errorCode == 0)
+            {
+                ResultTypes.Add(error);
+                errorCode = ResultTypes.Count - 1;
+            }
         }
 
         measurement.ResultType = errorCode;
