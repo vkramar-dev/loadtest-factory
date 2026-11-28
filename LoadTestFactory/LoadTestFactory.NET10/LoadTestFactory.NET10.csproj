@@ -42,6 +42,7 @@ Designed for developers who want to focus on testing their applications rather t
 
   <ItemGroup>
     <EmbeddedResource Include="Reports\Templates\report.html" LogicalName="LoadTestFactory.ReportTemplate" />
+    <EmbeddedResource Include="Reports\Templates\stepped-report.html" LogicalName="LoadTestFactory.SteppedReportTemplate" />
   </ItemGroup>
 
 </Project>

@@ -2,11 +2,11 @@
 
 class Item<T>
 {
-    public Item(TestScenario<T> scenario)
+    public Item(TestScenario<T> scenario, int normalizedWeight)
     {
         Scenario = scenario;
-        OriginalCount = scenario.Weight;
-        LeftCount = scenario.Weight;
+        OriginalCount = normalizedWeight;
+        LeftCount = normalizedWeight;
         Priority = 1M;
     }
 

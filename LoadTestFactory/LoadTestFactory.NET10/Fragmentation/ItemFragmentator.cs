@@ -4,11 +4,11 @@ class ItemFragmentator<T>
 {
     private readonly Item<T>[] _items;
 
-    public ItemFragmentator(TestScenario<T>[] scenarios)
+    public ItemFragmentator(TestScenario<T>[] scenarios, int divisor)
     {
         _items = new Item<T>[scenarios.Length];
         for (int i = 0; i < _items.Length; ++i)
-            _items[i] = new Item<T>(scenarios[i]);
+            _items[i] = new Item<T>(scenarios[i], scenarios[i].Weight / divisor);
     }
 
     public TestScenario<T>[] Fragment()

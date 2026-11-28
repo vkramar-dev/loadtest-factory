@@ -217,7 +217,7 @@ public static class LoadTestRunner
 
             SteppedLoadTestResult result = await ctx.CompileSteppedLoadTestResult(stepAmount, pauses);
             ctx.WriteResultIntoConsole(result);
-            // Stepped HTML reporting is not implemented yet (LTF-004).
+            ctx.SaveReportResult(result);
             return result;
         }
         catch (Exception ex)

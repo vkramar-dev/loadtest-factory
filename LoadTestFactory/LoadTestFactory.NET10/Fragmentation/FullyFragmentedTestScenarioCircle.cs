@@ -6,34 +6,17 @@ public sealed class FullyFragmentedTestScenarioCircle<T>
 
     public FullyFragmentedTestScenarioCircle(TestScenario<T>[] scenarios)
     {
-        TestScenario<T>[] processedScenarios = ProcessScenarios(scenarios);
+        TestScenario<T>[] processedScenarios = (TestScenario<T>[])scenarios.Clone();
+        processedScenarios.Sort(
+            new Comparison<TestScenario<T>>((left, right) => right.Weight - left.Weight));
 
-        ItemFragmentator<T> fragmentator = new (scenarios);
+        int gcd = MathEx.GetGcd(processedScenarios.Select(s => s.Weight).ToArray());
+        ItemFragmentator<T> fragmentator = new(processedScenarios, gcd);
         _scenarios = fragmentator.Fragment();
     }
 
     public TestScenarioIterator<T> GetIterator()
     {
         return new TestScenarioIterator<T>(_scenarios);
-    }
-
-    private TestScenario<T>[] ProcessScenarios(TestScenario<T>[] scenarios)
-    {
-        scenarios.Sort(
-            new Comparison<TestScenario<T>>((left, right) => right.Weight - left.Weight));
-
-        var weights = scenarios
-            .Select(s => s.Weight)
-            .ToArray();
-
-        int gcd = MathEx.GetGcd(weights);
-
-        if (gcd > 1)
-        {
-            for (int i = 0; i < scenarios.Length; ++i)
-                scenarios[i].ReduceWeight(gcd);
-        }
-
-        return scenarios;
     }
 }

@@ -26,7 +26,7 @@ TestScenario<int>[] tests = new TestScenario<int>[]
     CreateScenario("L", 19),
     CreateScenario("M", 31),
     CreateScenario2("test-001", 5),
-    CreateScenario3("test-001", 2)
+    CreateScenario3("test-0011", 2)
 };
 
 //LoadTestResult result = await LoadTestRunner.RunAsync(Enumerable.Range(0, 16).ToArray(), 20, 20, tests);

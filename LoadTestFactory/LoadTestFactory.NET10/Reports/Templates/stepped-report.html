@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>LoadTest Factory — Stepped load report</title>
+  <style>
+    :root {color-scheme:dark;--bg:#0b1018;--panel:#131c28;--panel2:#172332;--stroke:#263548;--fg:#e8f0f9;--muted:#97a9bd;--subtle:#6f849b;--aqua:#54d7d3;--blue:#7aa8ff;--violet:#ba9cff;--amber:#ffd07a;--red:#ff8c90;--green:#74ddb4}
+    * {box-sizing:border-box}
+    body {margin:0;background:radial-gradient(ellipse 950px 420px at 8% -5%,#163244 0%,transparent 72%),var(--bg);color:var(--fg);font:14px/1.55 Inter,Segoe UI,system-ui,-apple-system,sans-serif}
+    button,select {font:inherit}
+    a {color:var(--aqua)}
+    .container {max-width:1380px;margin:0 auto;padding:36px 42px 96px}
+    .topline {display:flex;align-items:center;justify-content:space-between;gap:20px;margin-bottom:48px}
+    .brand {display:flex;align-items:center;gap:12px;font-size:13px;font-weight:750;letter-spacing:.04em}
+    .brandmark {width:31px;height:31px;display:grid;place-items:center;border:1px solid #438a98;background:#15343d;border-radius:9px;color:var(--aqua);font-size:18px}
+    .eyebrow {text-transform:uppercase;letter-spacing:.17em;font-size:11px;font-weight:700;color:var(--aqua)}
+    .meta-top {color:var(--muted);font-size:12px}
+    .hero {display:flex;justify-content:space-between;align-items:end;gap:24px;flex-wrap:wrap;margin-bottom:26px}
+    h1 {font-size:clamp(30px,4vw,46px);font-weight:720;letter-spacing:-.04em;margin:6px 0 7px;line-height:1.16}
+    .subtitle {color:var(--muted);margin:0;max-width:650px}
+    .chipbar {display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+    .chip {display:inline-flex;border:1px solid var(--stroke);padding:6px 11px;background:#15202d;border-radius:20px;font-size:12px;color:#c5d5e5;gap:7px}
+    .chip strong {color:var(--fg);font-weight:650}
+    .status {display:inline-flex;align-items:center;gap:8px;border:1px solid #326458;background:#142922;border-radius:20px;padding:7px 12px;font-size:12px;color:var(--green);font-weight:750}
+    .status.warn {color:var(--amber);border-color:#665135;background:#302717}
+    .dot {width:7px;height:7px;background:currentColor;border-radius:50%;display:inline-block}
+    .kpi-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:24px 0 30px}
+    .kpi {background:linear-gradient(155deg,#172432,#121b27);border:1px solid var(--stroke);border-radius:12px;padding:20px 23px 18px;min-width:0}
+    .kpi-label {text-transform:uppercase;letter-spacing:.12em;color:var(--muted);font-size:11px;font-weight:700}
+    .kpi-number {font-size:clamp(23px,2.6vw,34px);letter-spacing:-.035em;font-weight:730;line-height:1.4;white-space:nowrap}
+    .kpi-note {font-size:12px;color:var(--muted)}
+    .headline {display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin:36px 0 14px}
+    h2 {font-size:17px;letter-spacing:-.01em;margin:0;font-weight:690}
+    .note {color:var(--muted);font-size:12px}
+    .charts {display:grid;grid-template-columns:1fr 1fr;gap:14px}
+    .panel {background:var(--panel);border:1px solid var(--stroke);border-radius:12px;min-width:0;overflow:hidden}
+    .panel-head {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:20px 22px 4px}
+    .panel-title {font-size:14px;font-weight:670}
+    .panel-sub {font-size:12px;color:var(--muted)}
+    .chartwrap {position:relative;padding:4px 14px 10px 12px;min-height:290px}
+    .chart {width:100%;height:auto;display:block}
+    .legend {display:flex;gap:18px;align-items:center;padding:0 22px 20px;color:var(--muted);font-size:11px}
+    .legend i {display:inline-block;width:14px;height:3px;vertical-align:middle;border-radius:2px;margin-right:6px}
+    .tooltip {position:absolute;pointer-events:none;z-index:10;min-width:140px;background:#202d3c;color:var(--fg);border:1px solid #3a526a;border-radius:8px;padding:9px 11px;font-size:12px;box-shadow:0 8px 20px #0007;display:none;white-space:pre-line}
+    select {color:var(--fg);background:#182634;border:1px solid #3a5066;border-radius:8px;padding:8px 30px 8px 11px;max-width:210px;outline:none}
+    select:focus,button:focus-visible {outline:2px solid var(--aqua);outline-offset:2px}
+    .tablebox {overflow:auto}
+    table {border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:13px}
+    th {font-weight:650;text-align:right;color:var(--muted);background:#182432;padding:13px 15px;border-bottom:1px solid var(--stroke);white-space:nowrap}
+    th:first-child,td:first-child {text-align:left}
+    th button {color:inherit;font:inherit;cursor:pointer;background:transparent;border:0;padding:0;white-space:nowrap}
+    th button:hover {color:var(--fg)}
+    td {border-top:1px solid #243140;padding:11px 15px;text-align:right;white-space:nowrap}
+    tr:hover td {background:#1a2938}
+    tbody tr {cursor:pointer}
+    td:first-child {color:var(--fg);font-weight:620}
+    .selected td {background:#1d3543!important}
+    .negative {color:var(--red)}
+    .good {color:var(--green)}
+    .detail-grid {display:grid;grid-template-columns:1fr 1fr;gap:14px}
+    .detail {padding:21px 23px}
+    .detail h3 {font-size:14px;margin:0 0 14px}
+    .keyvals {display:grid;grid-template-columns:1fr auto;gap:10px 16px;margin:0}
+    .keyvals dt {color:var(--muted)} .keyvals dd {margin:0;text-align:right;font-variant-numeric:tabular-nums;max-width:370px;overflow-wrap:anywhere}
+    .small-table td {font-size:12px}
+    .warnpanel {border:1px solid #665338;border-radius:12px;padding:20px 23px;background:#241f19;color:#f9dfad}
+    .warnpanel h3 {margin:0 0 7px;font-size:14px}
+    .warnpanel p {margin:8px 0;color:#eed7ac}
+    .warnpanel .tag {font-size:11px;font-weight:770;letter-spacing:.04em;color:#ffe2a5}
+    .muted {color:var(--muted)}
+    .empty {min-height:218px;display:grid;place-items:center;color:var(--muted);font-size:13px;text-align:center;padding:22px}
+    .foot {padding:28px 0 0;margin-top:34px;border-top:1px solid var(--stroke);display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap;color:var(--subtle);font-size:12px}
+    .divider {height:1px;background:var(--stroke);margin:13px 0}
+    .mini {font-size:12px;color:var(--muted);line-height:1.6}
+    @media(max-width:950px){.container{padding:26px 20px 56px}.kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.charts,.detail-grid{grid-template-columns:1fr}}
+    @media(max-width:500px){.kpi-grid{gap:9px}.kpi{padding:13px}.kpi-number{font-size:23px}.topline{margin-bottom:28px}.hero{gap:12px}.chartwrap{padding:0 6px 4px}.chipbar{gap:6px}}
+    @media print{body{background:#fff;color:#17212b}.container{max-width:100%;padding:10px}.panel,.kpi{break-inside:avoid;background:#fff;border-color:#d1d8df}.subtitle,.note,.muted,.kpi-note{color:#4a5868}.kpi-label,.panel-sub{color:#4a5868}.charts{grid-template-columns:1fr 1fr}th{background:#e9edf2;color:#263440}td{color:#263440;border-color:#cbd3dd}.chart text{fill:#425368!important}.topline{margin-bottom:22px}.warnpanel{background:#fff7eb;color:#61400d}.warnpanel p{color:#61400d}}
+
+    .kpi-grid {grid-template-columns:repeat(4,minmax(0,1fr))}
+    .kpi-number {white-space:normal;overflow-wrap:anywhere}
+    .chartwrap {min-height:0;padding:12px 12px 6px}
+    .chart text {font:11px system-ui,sans-serif;fill:var(--muted)}
+    .chart .axis {stroke:var(--stroke);stroke-width:1}
+    .chart .curve {fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+    .chart .step-curve {stroke-linecap:butt;stroke-linejoin:miter}
+    .chart .step-boundary {stroke:var(--stroke);stroke-width:1;stroke-dasharray:3 4}
+    .legend {flex-wrap:wrap;padding-top:8px}
+    .phasebar {display:flex;min-height:62px;border-radius:8px;overflow:hidden;gap:3px;margin:12px 0}
+    .phase-step {display:flex;flex-direction:column;min-width:0;gap:5px}
+    .phase-step small {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted);font-size:11px}
+    .phase-track {display:flex;height:24px;overflow:hidden;border-radius:4px}
+    .stabilization {background:#9e7943}.measurement {background:#3d989c}
+    .section-pad {padding:18px 22px}
+    .toolbar {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+    select {max-width:100%;min-width:140px}
+    .left {text-align:left!important;white-space:normal;overflow-wrap:anywhere}
+    tbody tr {cursor:default}
+    .scroll {overflow:auto}
+    .detail-grid {align-items:start}
+    .keyvals {grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+    .phase-scroll {overflow:auto}
+    .phasebar {min-width:320px}
+    .pill {display:inline-block;border:1px solid var(--stroke);border-radius:5px;padding:2px 6px;font-size:11px;color:var(--muted)}
+    .foot {margin-top:42px}
+    @media(max-width:950px){.kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media print{.phase-track,.legend i{print-color-adjust:exact;-webkit-print-color-adjust:exact}.kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tablebox{overflow:visible}.chart .curve{stroke-width:2.5}}
+
+    /* Keep the selected step visible while reading any of its details. */
+    .step-group {margin-top:36px;border:1px solid #438a98;border-radius:12px;background:#0e1721;min-width:0}
+    .step-group-header {position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:12px 20px;flex-wrap:wrap;padding:16px 22px;background:#192c39;border-bottom:1px solid #438a98;border-radius:11px 11px 0 0;box-shadow:0 6px 12px #080d1555}
+    .step-group-header h2 {color:var(--aqua)}
+    .step-group-header .toolbar {min-width:0}
+    .step-group-header select {border-color:#538c9c;background:#14232e;font-weight:650;max-width:100%}
+    .step-group-body {padding:20px;min-width:0}
+    .step-group-body .headline {margin-top:28px}
+    .step-group-body .charts,.step-group-body .detail-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+    @media(max-width:950px){.step-group-body .charts,.step-group-body .detail-grid{grid-template-columns:minmax(0,1fr)}}
+    @media(max-width:500px){.step-group-header{padding:10px 12px;gap:8px}.step-group-header .toolbar{width:100%}.step-group-header select{flex:1;min-width:0}.step-group-body{padding:10px}.step-group-body .section-pad{padding:12px}.step-group-header .note{font-size:11px}}
+    @media print{.step-group{background:#fff;border-color:#9bb2bf}.step-group-header{position:static;background:#eef5f7;box-shadow:none;border-color:#9bb2bf}.step-group-header h2{color:#244a55}.step-group-header select{color:#17212b;background:#fff}.step-group-body{padding:10px}}
+  </style>
+</head>
+<body>
+<main class="container">
+  <header class="topline"><div class="brand"><span class="brandmark">L</span> LOADTEST FACTORY <span class="muted" style="font-weight:400">/ REPORT</span></div><div class="meta-top" id="generated">Offline HTML report</div></header>
+  <section class="hero"><div><div class="eyebrow">Performance analysis / stepped load</div><h1>Stepped load test results</h1><p class="subtitle">Compare throughput, latency and failures as concurrency increases. Stable measurement windows are analyzed independently.</p></div><div id="status" class="status"><span class="dot"></span><span>Completed</span></div></section>
+  <div class="chipbar" id="chips"></div>
+  <div class="kpi-grid" id="kpis"></div>
+  <section id="warningsection" hidden><div class="headline"><h2>Generator warnings</h2></div><div class="warnpanel" id="warnings"></div></section>
+  <section><div class="headline"><h2>Load profile</h2><span class="note">Configured durations · initial warm-up is excluded</span></div><div class="panel section-pad"><div class="panel-title">Active workers over time</div><div class="chartwrap" id="profile-chart"></div><div class="phase-scroll"><div class="phasebar" id="profile"></div></div><div class="legend" style="padding:0"><span><i style="background:#9e7943"></i>Stabilization</span><span><i style="background:#3d989c"></i>Stable measurement</span></div></div></section>
+  <section><div class="headline"><div><h2>Scaling analysis</h2><span class="note">Each plateau represents aggregate statistics for one stable load step · failed operations included</span></div><div class="toolbar"><label for="series-picker" class="note">Series</label><select id="series-picker"><option value="overall">All scenarios</option></select></div></div>
+    <div class="charts">
+      <article class="panel"><div class="panel-head"><div><div class="panel-title">Throughput by load step</div><div class="panel-sub">Completed operations / second</div></div></div><div class="chartwrap" id="rps-chart"></div><div class="legend"><span><i style="background:#54d7d3"></i>Mean RPS</span></div></article>
+      <article class="panel"><div class="panel-head"><div><div class="panel-title">Latency by load step</div><div class="panel-sub">Milliseconds · stable operations</div></div></div><div class="chartwrap" id="latency-chart"></div><div class="legend"><span><i style="background:#54d7d3"></i>Mean</span><span><i style="background:#7aa8ff"></i>P95</span><span><i style="background:#ba9cff"></i>P99</span></div></article>
+      <article class="panel"><div class="panel-head"><div><div class="panel-title">Failure rate by load step</div><div class="panel-sub">Percent of completed stable operations</div></div></div><div class="chartwrap" id="failure-chart"></div><div class="legend"><span><i style="background:#ff8c90"></i>Failure rate</span></div></article>
+      <article class="panel"><div class="panel-head"><div><div class="panel-title">Throughput per worker</div><div class="panel-sub">Mean RPS / configured workers</div></div></div><div class="chartwrap" id="efficiency-chart"></div><div class="legend"><span><i style="background:#ffd07a"></i>RPS per worker</span></div></article>
+    </div>
+    <div class="headline"><h2>Step comparison</h2><span class="note" id="comparison-label"></span></div><div class="panel tablebox"><table id="comparison"><thead><tr><th>Step</th><th>Workers</th><th>Stable time</th><th>Count</th><th>Failed</th><th>Failure %</th><th>Mean RPS</th><th>Min RPS</th><th>Peak RPS</th><th>Mean ms</th><th>P50 ms</th><th>P90 ms</th><th>P95 ms</th><th>P99 ms</th><th>P99.9 ms</th><th>Tail count</th><th>Tail failed</th></tr></thead><tbody></tbody></table></div>
+  </section>
+  <section class="step-group" aria-labelledby="step-group-title">
+    <header class="step-group-header"><div><h2 id="step-group-title">Step details</h2><div class="note" id="step-context" aria-live="polite"></div></div><div class="toolbar"><label for="step-picker" class="note">Load step</label><select id="step-picker"></select></div></header>
+    <div class="step-group-body">
+    <div class="panel section-pad"><div class="keyvals" id="step-summary"></div></div>
+    <div class="headline"><div><h2>Performance within selected step</h2><span class="note" id="timeline-context"></span></div></div><div class="charts">
+      <article class="panel"><div class="panel-head"><div><div class="panel-title">Throughput over time</div><div class="panel-sub">Completed operations / second · per time interval</div></div></div><div class="chartwrap" id="timeline-rps"></div></article>
+      <article class="panel"><div class="panel-head"><div><div class="panel-title">Latency over time</div><div class="panel-sub">Mean and maximum · ms</div></div></div><div class="chartwrap" id="timeline-latency"></div><div class="legend"><span><i style="background:#54d7d3"></i>Mean</span><span><i style="background:#ba9cff"></i>Maximum</span></div></article>
+    </div>
+    <div class="headline"><h2>Scenarios</h2><span class="note">Configured weights · stable window</span></div><div class="panel tablebox"><table id="scenarios"><thead><tr><th>Name</th><th>Weight</th><th>Count</th><th>Failed</th><th>Failure %</th><th>Mean RPS</th><th>Mean ms</th><th>P50 ms</th><th>P90 ms</th><th>P95 ms</th><th>P99 ms</th><th>P99.9 ms</th><th>Tail count</th><th>Tail failed</th></tr></thead><tbody></tbody></table></div>
+    <div class="headline"><h2>Measured calls</h2><span class="note">Separate from scenario totals · calls may overlap or be nested</span></div><div class="panel tablebox"><table id="calls"><thead><tr><th>Name</th><th>Count</th><th>Failed</th><th>Failure %</th><th>Mean RPS</th><th>Mean ms</th><th>P50 ms</th><th>P90 ms</th><th>P95 ms</th><th>P99 ms</th><th>P99.9 ms</th><th>Tail count</th><th>Tail failed</th></tr></thead><tbody></tbody></table></div>
+    <div class="headline"><h2>Errors by phase</h2><span class="note">Stabilization timestamps are relative to the step start; others to the stable window start.</span></div><div class="panel tablebox"><table id="errors"><thead><tr><th>Operation</th><th>Kind</th><th>Phase</th><th>Exception type</th><th>Count</th><th>First (s)</th><th>Last (s)</th></tr></thead><tbody></tbody></table></div>
+    <div class="headline"><h2>Latency samples</h2><span class="note">All scenarios · stable window</span></div><div class="detail-grid"><article class="panel"><div class="panel-head"><div class="panel-title">Fastest operations</div></div><div class="tablebox"><table id="fastest"><thead><tr><th>Scenario</th><th>Latency ms</th><th>Start (s)</th><th>Result</th></tr></thead><tbody></tbody></table></div></article><article class="panel"><div class="panel-head"><div class="panel-title">Slowest operations</div></div><div class="tablebox"><table id="slowest"><thead><tr><th>Scenario</th><th>Latency ms</th><th>Start (s)</th><th>Result</th></tr></thead><tbody></tbody></table></div></article></div>
+    </div>
+  </section>
+  <section><div class="headline"><h2>Load generator</h2><span class="note">Environment at test start · not the system under test</span></div><div class="detail-grid"><article class="panel detail"><h3>Environment</h3><dl class="keyvals" id="environment"></dl></article><article class="panel detail"><h3>Diagnostics</h3><dl class="keyvals" id="diagnostics"></dl></article></div></section>
+  <section><div class="headline"><h2>How to read this report</h2></div><div class="panel section-pad mini">A load step begins with stabilization. Operations starting in stabilization are excluded from stable statistics. Operations starting in the stable window but finishing at or after its end are reported in the completion tail of their originating step. The initial warm-up is not measured. Throughput and latency are shown for stable windows only; no percentiles are averaged across steps. Scenario totals do not include measured calls as additional executions. A missing latency or failure rate is shown as n/a, not zero. Timeline buckets may be grouped for long windows; grouped mean latency is weighted by completed operations. “Completed” describes execution, not a pass/fail performance threshold.</div></section>
+  <footer class="foot"><span>LoadTest Factory · self-contained report · no network dependencies</span><span>Generated from SteppedLoadTestResult</span></footer>
+</main>
+<script type="application/json" id="loadtest-data">__LOAD_TEST_REPORT_DATA__</script>
+<script>
+(() => {
+  'use strict';
+  const data = JSON.parse(document.getElementById('loadtest-data').textContent);
+  const $ = id => document.getElementById(id), steps = data.steps;
+  const nf = new Intl.NumberFormat('en-US', {maximumFractionDigits:0});
+  const fmt = (v,d=2) => v == null || !Number.isFinite(v) ? 'n/a' : v.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+  const count = v => v == null ? 'n/a' : nf.format(v);
+  const ms = ns => ns == null ? null : ns/1e6;
+  const latency = ns => ns == null ? 'n/a' : ns > 0 && (ns/1e6).toFixed(3)==='0.000' ? '< 0.001' : fmt(ns/1e6,3);
+  const rate = st => st && st.count>0 ? st.failureRate : null;
+  const sec = v => fmt(v)+' s';
+  const gib = v => v == null ? 'n/a' : fmt(v/1073741824)+' GiB';
+  const date = v => v ? new Date(v).toISOString().replace('T',' ').replace('Z',' UTC') : 'n/a';
+  function el(tag,text,cls){const node=document.createElement(tag);if(text!=null)node.textContent=String(text);if(cls)node.className=cls;return node;}
+  function pair(parent,key,val){parent.append(el('dt',key),el('dd',val??'n/a'));}
+  function chip(key,val){const c=el('div',null,'chip');c.append(el('span',key),el('strong',val));$('chips').append(c);}
+  function kpi(label,value,note){const c=el('article',null,'kpi');c.append(el('div',label,'kpi-label'),el('div',value,'kpi-number'),el('div',note,'kpi-note'));$('kpis').append(c);}
+  function option(picker,value,label){const o=el('option',label);o.value=value;picker.append(o);}
+  function table(id,rows,empty='No recorded data'){
+    const t=$(id),body=t.querySelector('tbody');body.replaceChildren();
+    if(!rows.length){const tr=el('tr'),td=el('td',empty,'muted');td.colSpan=t.querySelectorAll('th').length;tr.append(td);body.append(tr);return;}
+    for(const row of rows){const tr=el('tr');row.forEach((v,i)=>{const td=el('td',v??'n/a',i===0?'left':'');tr.append(td);});body.append(tr);}
+  }
+  $('generated').textContent='Generated '+date(data.generatedAtUtc);
+  chip('Max workers',count(data.workers));chip('Steps',count(data.stepAmount));chip('Warm-up',sec(data.warmupSeconds));chip('Stepped duration',sec(data.durationSeconds));
+  const stableCount=steps.reduce((n,s)=>n+s.overall.count,0),failed=steps.reduce((n,s)=>n+s.overall.failed,0);
+  const peak=steps.reduce((best,s)=>!best||s.overall.meanRps>best.overall.meanRps?s:best,null);
+  const last=steps.at(-1);
+  kpi('Stable executions',count(stableCount),'All scenarios · across steps');
+  kpi('Best step mean RPS',peak?fmt(peak.overall.meanRps):'n/a',peak?'Step '+peak.number+' · '+count(peak.workers)+' workers':'No steps');
+  kpi('Stable failure rate',stableCount?fmt(failed/stableCount*100)+'%':'n/a',count(failed)+' failed scenarios');
+  kpi('Final step P95',last?.overall.latency.p95Ns!=null?latency(last.overall.latency.p95Ns)+' ms':'n/a',last?count(last.workers)+' workers':'No steps');
+  if(data.warnings.length){$('warningsection').hidden=false;$('status').classList.add('warn');$('status').lastChild.textContent='Completed with warnings';for(const w of data.warnings){const p=el('p');p.append(el('span','['+w.code+'] ','tag'),document.createTextNode(w.message));$('warnings').append(p);}}
+  for(const s of steps){const block=el('div',null,'phase-step'),track=el('div',null,'phase-track');const duration=s.stabilizationSeconds+s.measurementSeconds;block.style.flex=String(duration||1);block.append(el('small','S'+s.number+' · '+count(s.workers)+' workers'));for(const [v,cls,label] of [[s.stabilizationSeconds,'stabilization','Stabilization'],[s.measurementSeconds,'measurement','Stable measurement']]){const part=el('div',null,cls);part.style.flex=String(v);part.title='Step '+s.number+' · '+label+' · '+sec(v);track.append(part);}block.append(track);$('profile').append(block);}
+  const colors=['#54d7d3','#7aa8ff','#ba9cff','#ff8c90','#ffd07a'];
+  const NS='http://www.w3.org/2000/svg';
+  function svgEl(tag,attrs={},text){const n=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(text!=null)n.textContent=text;return n;}
+  function chart(id,labels,series,unit,xValues=null,stepOptions=null){
+    const host=$(id);host.replaceChildren();
+    const vals=series.flatMap(s=>s.values).filter(v=>v!=null&&Number.isFinite(v));
+    if(!labels.length||!vals.length){host.append(el('div','No recorded data','empty'));return;}
+    const W=600,H=240,l=66,r=20,t=18,b=44,w=W-l-r,h=H-t-b;
+    const max=Math.max(...vals);const scale=max>0?Math.pow(10,Math.floor(Math.log10(max/4))):1;const top=max>0?Math.ceil(max/(4*scale))*4*scale:1;
+    const bounds=stepOptions?.bounds??null;
+    const xMin=bounds?bounds[0]:xValues?xValues[0]:0;
+    const xMax=bounds?bounds.at(-1):xValues?xValues.at(-1):labels.length-1;
+    const pos=v=>xMax===xMin?l+w/2:l+w*(v-xMin)/(xMax-xMin);
+    const x=i=>bounds?pos((bounds[i]+bounds[i+1])/2):pos(xValues?xValues[i]:i),y=v=>t+h-h*v/top;
+    const svg=svgEl('svg',{viewBox:`0 0 ${W} ${H}`,class:'chart',role:'img','aria-label':host.closest('.panel').querySelector('.panel-title').textContent});
+    for(let i=0;i<=4;i++){const v=top*i/4,yy=y(v);svg.append(svgEl('line',{x1:l,x2:W-r,y1:yy,y2:yy,class:'axis'}),svgEl('text',{x:l-9,y:yy+4,'text-anchor':'end'},Number(v.toPrecision(3)).toLocaleString('en-US',{maximumFractionDigits:8})));}
+    if(bounds){for(const v of bounds){svg.append(svgEl('line',{x1:pos(v),x2:pos(v),y1:t,y2:H-b,class:'step-boundary'}));}}
+    const tickCount=stepOptions?.timeAxis?bounds.length:labels.length;
+    const indices=new Set([0,tickCount-1]);for(let i=1;i<Math.min(7,tickCount)-1;i++)indices.add(Math.round(i*(tickCount-1)/(Math.min(7,tickCount)-1)));
+    for(const i of [...indices].sort((a,b)=>a-b)){
+      const xx=stepOptions?.timeAxis?pos(bounds[i]):x(i);
+      const label=stepOptions?.timeAxis?fmt(bounds[i],0)+'s':labels[i];
+      svg.append(svgEl('text',{x:xx,y:H-b+21,'text-anchor':'middle'},label));
+    }
+    if(bounds)svg.append(svgEl('text',{x:l+w/2,y:H-4,'text-anchor':'middle'},stepOptions.timeAxis?'Elapsed time (configured)':'Workers'));
+    for(const s of series){
+      let path='',connected=false;
+      for(let i=0;i<s.values.length;i++){
+        const v=s.values[i];if(v==null||!Number.isFinite(v)){connected=false;continue;}
+        if(bounds){
+          path+=(connected?' V'+y(v):' M'+pos(bounds[i])+' '+y(v))+' H'+pos(bounds[i+1]);
+        }else path+=(connected?' L':' M')+x(i)+' '+y(v);
+        connected=true;
+      }
+      svg.append(svgEl('path',{d:path,stroke:s.color,class:bounds?'curve step-curve':'curve'}));
+      for(let i=0;i<s.values.length;i++){
+        const v=s.values[i];if(v==null||!Number.isFinite(v))continue;
+        const tooltip=labels[i]+' · '+s.name+': '+fmt(v,unit==='ms'?3:unit==='workers'?0:2)+' '+unit;
+        if(bounds){
+          const segment=svgEl('line',{x1:pos(bounds[i]),x2:pos(bounds[i+1]),y1:y(v),y2:y(v),stroke:'transparent','stroke-width':12});
+          segment.append(svgEl('title',{},tooltip));svg.append(segment);
+          if(stepOptions.showValues&&labels.length<=12)svg.append(svgEl('text',{x:x(i),y:y(v)-6,'text-anchor':'middle',style:'fill:'+s.color},fmt(v,0)));
+        }else{
+          const dot=svgEl('circle',{cx:x(i),cy:y(v),r:labels.length>30?2:4,fill:s.color});dot.append(svgEl('title',{},tooltip));svg.append(dot);
+        }
+      }
+    }
+    host.append(svg);
+  }
+  const profileBounds=[0];
+  for(const s of steps)profileBounds.push(profileBounds.at(-1)+s.stabilizationSeconds+s.measurementSeconds);
+  chart('profile-chart',steps.map(s=>'Step '+s.number),[{name:'Workers',color:colors[0],values:steps.map(s=>s.workers)}],'workers',null,{bounds:profileBounds,timeAxis:true,showValues:true});
+  const seriesDefs=[{kind:'overall',name:'All scenarios'}];
+  for(const [kind,key,label] of [['scenario','scenarios','Scenario'],['call','calls','Measured call']]){const names=[...new Set(steps.flatMap(s=>s[key].map(o=>o.name)))];for(const name of names){seriesDefs.push({kind,name});option($('series-picker'),String(seriesDefs.length-1),label+' · '+name);}}
+  const selection=()=>seriesDefs[Number($('series-picker').value)||0];
+  function selected(s,def){if(def.kind==='overall')return {stats:s.overall,tail:s.tail};return s[def.kind==='scenario'?'scenarios':'calls'].find(x=>x.name===def.name);}
+  const latCells=st=>['meanNs','p50Ns','p90Ns','p95Ns','p99Ns','p999Ns'].map(k=>latency(st?.latency?.[k]));
+  const tailCells=t=>[count(t?.count),count(t?.failed)];
+  function renderComparison(){const def=selection(),rows=steps.map(s=>selected(s,def)),stats=rows.map(r=>r?.stats),labels=steps.map(s=>count(s.workers)),stepOptions={bounds:Array.from({length:steps.length+1},(_,i)=>i)};$('comparison-label').textContent=def.kind==='overall'?'All scenarios':(def.kind==='scenario'?'Scenario: ':'Measured call: ')+def.name;
+    const line=(name,color,values)=>({name,color,values});
+    chart('rps-chart',labels,[line('Mean RPS',colors[0],stats.map(s=>s?.meanRps))],'RPS',null,stepOptions);
+    chart('latency-chart',labels,[line('Mean',colors[0],stats.map(s=>ms(s?.latency.meanNs))),line('P95',colors[1],stats.map(s=>ms(s?.latency.p95Ns))),line('P99',colors[2],stats.map(s=>ms(s?.latency.p99Ns)))],'ms',null,stepOptions);
+    chart('failure-chart',labels,[line('Failure rate',colors[3],stats.map(rate))],'%',null,stepOptions);
+    chart('efficiency-chart',labels,[line('RPS per worker',colors[4],stats.map((s,i)=>s&&steps[i].workers>0?s.meanRps/steps[i].workers:null))],'RPS/worker',null,stepOptions);
+    table('comparison',steps.map((s,i)=>{const st=stats[i];return [s.number,count(s.workers),sec(s.measurementSeconds),count(st?.count),count(st?.failed),fmt(rate(st)),fmt(st?.meanRps),fmt(st?.minRps),fmt(st?.peakRps),...latCells(st),...tailCells(rows[i]?.tail)];}));
+  }
+  $('series-picker').addEventListener('change',renderComparison);renderComparison();
+  steps.forEach((s,i)=>option($('step-picker'),String(i),'Step '+s.number+' of '+steps.length+' · '+count(s.workers)+' workers'));
+  $('step-picker').disabled=!steps.length;
+  function renderStep(){const s=steps[Number($('step-picker').value)||0];const summary=$('step-summary');summary.replaceChildren();
+    $('step-context').textContent=s?'Step '+s.number+' of '+steps.length+' · '+count(s.workers)+' workers · '+sec(s.measurementSeconds)+' stable measurement':'No steps available';
+    $('timeline-context').textContent=s?'Step '+s.number+' of '+steps.length+' · '+count(s.workers)+' workers · All scenarios · time since stable window start':'No steps available';
+    if(!s){summary.append(el('div','No steps available','muted'));for(const id of ['scenarios','calls','errors','fastest','slowest'])table(id,[]);chart('timeline-rps',[],[],'RPS');chart('timeline-latency',[],[],'ms');return;}
+    pair(summary,'Stable window starts',date(s.startedAtUtc));pair(summary,'Configured workers',count(s.workers));pair(summary,'Stabilization duration',sec(s.stabilizationSeconds));pair(summary,'Stable measurement duration',sec(s.measurementSeconds));pair(summary,'Scenario executions excluded during stabilization',count(s.stabilizationScenarios));pair(summary,'Measured calls excluded during stabilization',count(s.stabilizationCalls));pair(summary,'Scenario completion tail',count(s.tail.count)+' · '+count(s.tail.failed)+' failed');pair(summary,'Measured call completion tail',count(s.calls.reduce((n,c)=>n+c.tail.count,0))+' · '+count(s.calls.reduce((n,c)=>n+c.tail.failed,0))+' failed');
+    const timeline=s.timeline,labels=timeline.map(p=>fmt(p.to,1)+'s'),xs=timeline.map(p=>p.to);
+    chart('timeline-rps',labels,[{name:'RPS',color:colors[0],values:timeline.map(p=>p.rps)}],'RPS',xs);
+    chart('timeline-latency',labels,[{name:'Mean',color:colors[0],values:timeline.map(p=>ms(p.meanNs))},{name:'Maximum',color:colors[2],values:timeline.map(p=>ms(p.maxNs))}],'ms',xs);
+    const row=(o,isScenario)=>[o.name,...(isScenario?[count(o.weight)]:[]),count(o.stats.count),count(o.stats.failed),fmt(rate(o.stats)),fmt(o.stats.meanRps),...latCells(o.stats),...tailCells(o.tail)];
+    table('scenarios',s.scenarios.map(o=>row(o,true)));table('calls',s.calls.map(o=>row(o,false)),'No measured calls');
+    table('errors',s.errors.map(e=>[e.name,e.kind,e.phase,e.type,count(e.count),fmt(e.firstSeconds,3),fmt(e.lastSeconds,3)]),'No recorded errors');
+    const sample=o=>[o.scenario,latency(o.durationNs),fmt(o.startedSeconds,3),o.success?'Success':'Failure'];table('fastest',s.topFast.map(sample),'No recorded samples');table('slowest',s.topSlow.map(sample),'No recorded samples');
+  }
+  $('step-picker').addEventListener('change',renderStep);renderStep();
+  const env=data.environment,dl=$('environment');if(env){for(const [k,v] of [['OS',env.os],['OS architecture',env.osArchitecture],['Runtime',env.runtime],['Process architecture',env.processArchitecture],['CPU',env.cpu],['CPU clock (MHz)',fmt(env.cpuFrequencyMHz,0)],['Logical processors',count(env.logicalProcessors)],['GC mode',env.gcMode],['RAM total',gib(env.totalRamBytes)],['RAM available',gib(env.availableRamBytes)],['Storage available',gib(env.availableDiskBytes)],['File system',env.fileSystem],['Volume type',env.volume]])pair(dl,k,v);}else pair(dl,'Environment','Not available');
+  const diag=data.diagnostics,d=$('diagnostics');for(const [k,v] of [['Measurement start',date(data.startedAtUtc)],['Actual execution duration',sec(data.elapsedSeconds)],['Metrics processing',sec(data.processingSeconds)],['GC pauses',count(diag.gcCount)],['GC pause time',fmt(diag.gcDurationMs,3)+' ms'],['Storage buffer waits',count(diag.bufferWaits)],['Total wait time',fmt(diag.totalWaitMs,3)+' ms'],['Longest wait',fmt(diag.longestWaitMs,3)+' ms']])pair(d,k,v);
+})();
+</script>
+</body>
+</html>

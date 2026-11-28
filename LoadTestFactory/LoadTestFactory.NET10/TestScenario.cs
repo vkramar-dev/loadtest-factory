@@ -6,7 +6,6 @@ public sealed class TestScenario<T>
     {
         Name = name;
         OriginalWeight = weight;
-        Weight = weight;
         MethodHandler = methodHandler;
         Id = GlobalState.NextId();
 
@@ -20,12 +19,7 @@ public sealed class TestScenario<T>
 
     public readonly int OriginalWeight;
 
-    public int Weight { get; private set; }
+    public int Weight => OriginalWeight;
 
     public TestHandler<T> MethodHandler { get; init; }
-
-    public void ReduceWeight(int divisor)
-    {
-        Weight /= divisor;
-    }
 }

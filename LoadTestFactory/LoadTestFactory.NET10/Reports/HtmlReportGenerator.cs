@@ -9,7 +9,7 @@ namespace LoadTestFactory.Reports;
 /// Generates a self-contained, offline HTML report from already calculated load-test results.
 /// Does not read raw measurement files or alter the measured workload.
 /// </summary>
-public static class HtmlReportGenerator
+public static partial class HtmlReportGenerator
 {
     private const string ResourceName = "LoadTestFactory.ReportTemplate";
     private const string DataPlaceholder = "__LOAD_TEST_REPORT_DATA__";

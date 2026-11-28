@@ -410,16 +410,25 @@ internal sealed class LoadTestContext<T>
 
     internal void SaveReportResult(LoadTestResult result)
     {
-        if (!GenerateHtmlReport || result == null)
-            return;
+        if (GenerateHtmlReport && result != null)
+            SaveReportResult(path => HtmlReportGenerator.Save(result, path));
+    }
 
+    internal void SaveReportResult(SteppedLoadTestResult result)
+    {
+        if (GenerateHtmlReport && result != null)
+            SaveReportResult(path => HtmlReportGenerator.Save(result, path));
+    }
+
+    private static void SaveReportResult(Action<string> save)
+    {
         try
         {
             string reportFileName = Path.Combine(
                 GlobalState.PathToFolder,
                 $"loadtest_report_{DateTime.UtcNow:yyyy-MM-dd_HH-mm-ss}_UTC.html");
 
-            HtmlReportGenerator.Save(result, reportFileName);
+            save(reportFileName);
         }
         catch (Exception ex)
         {
