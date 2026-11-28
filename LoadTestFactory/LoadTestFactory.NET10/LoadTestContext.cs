@@ -441,6 +441,36 @@ internal sealed class LoadTestContext<T>
         }
 
         GCPauseCollector?.Dispose();
+
+        DeleteTemporaryMeasurementFiles();
+    }
+
+    private static void DeleteTemporaryMeasurementFiles()
+    {
+        string pathToFolder = GlobalState.PathToFolder;
+        if (pathToFolder == null)
+            return;
+
+        // Collectors have been disposed and all background writes have finished.
+        // Cleanup failures must not discard an otherwise valid load test result.
+        try
+        {
+            foreach (string file in Directory.EnumerateFiles(pathToFolder, "load_test_*_*.bin"))
+            {
+                try
+                {
+                    File.Delete(file);
+                }
+                catch (Exception ex)
+                {
+                    DiagnosticLogger.Write(ex, pathToFolder);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            DiagnosticLogger.Write(ex, pathToFolder);
+        }
     }
 
     internal static int[] GetDelaysForEachParallel(
