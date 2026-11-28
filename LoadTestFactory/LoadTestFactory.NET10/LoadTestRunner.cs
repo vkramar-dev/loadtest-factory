@@ -13,6 +13,7 @@ public static class LoadTestRunner
         TestHandler<int> scenario,
         string workingDirectory = null,
         bool consoleOutput = true,
+        bool generateHtmlReport = true,
         CancellationToken cancellationToken = default)
     {
         return LoadTestRunner.RunAsync(
@@ -22,6 +23,7 @@ public static class LoadTestRunner
             new TestScenario<int>[] { new TestScenario<int>("Test Scenario", 1, scenario) },
             workingDirectory,
             consoleOutput,
+            generateHtmlReport,
             cancellationToken);
     }
 
@@ -32,6 +34,7 @@ public static class LoadTestRunner
         TestScenario<T>[] scenarios,
         string workingDirectory = null,
         bool consoleOutput = true,
+        bool generateHtmlReport = true,
         CancellationToken cancellationToken = default)
     {
         GlobalState.CaptureState();
@@ -41,7 +44,7 @@ public static class LoadTestRunner
         try
         {
             ctx = new LoadTestContext<T>(parallelContexts, warmupInSeconds, durationInSeconds,
-                scenarios, workingDirectory, consoleOutput, cancellationToken);
+                scenarios, workingDirectory, consoleOutput, generateHtmlReport, cancellationToken);
 
             ctx.InitializeAndStartApp();
 
@@ -101,7 +104,7 @@ public static class LoadTestRunner
 
             ctx.WriteResultIntoConsole();
 
-            ctx.SaveReportResult();
+            ctx.SaveReportResult(result);
 
             return result;
         }
@@ -132,6 +135,7 @@ public static class LoadTestRunner
         TestScenario<T>[] scenarios,
         string workingDirectory = null,
         bool consoleOutput = true,
+        bool generateHtmlReport = true,
         CancellationToken cancellationToken = default)
     {
         GlobalState.CaptureState();
@@ -141,7 +145,7 @@ public static class LoadTestRunner
         try
         {
             ctx = new LoadTestContext<T>(parallelContexts, warmupInSeconds, durationInSeconds,
-                scenarios, workingDirectory, consoleOutput, cancellationToken);
+                scenarios, workingDirectory, consoleOutput, generateHtmlReport, cancellationToken);
 
             ctx.InitializeAndStartApp(stepAmount);
 
@@ -213,6 +217,7 @@ public static class LoadTestRunner
 
             SteppedLoadTestResult result = await ctx.CompileSteppedLoadTestResult(stepAmount, pauses);
             ctx.WriteResultIntoConsole(result);
+            // Stepped HTML reporting is not implemented yet (LTF-004).
             return result;
         }
         catch (Exception ex)

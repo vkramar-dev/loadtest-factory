@@ -48,6 +48,7 @@ internal sealed class LoadTestContext<T>
     TestScenario<T>[] Scenarios;
     string WorkingDirectory;
     bool IsConsoleOutput;
+    readonly bool GenerateHtmlReport;
     CancellationToken CancellationToken;
 
     internal LoadTestWarning[] StartupWarning;
@@ -74,6 +75,7 @@ internal sealed class LoadTestContext<T>
         TestScenario<T>[] scenarios,
         string workingDirectory,
         bool consoleOutput,
+        bool generateHtmlReport,
         CancellationToken cancellationToken)
     {
         ParallelContexts = parallelContexts;
@@ -82,6 +84,7 @@ internal sealed class LoadTestContext<T>
         Scenarios = scenarios;
         WorkingDirectory = workingDirectory;
         IsConsoleOutput = consoleOutput;
+        GenerateHtmlReport = generateHtmlReport;
         CancellationToken = cancellationToken;
     }
 
@@ -405,15 +408,23 @@ internal sealed class LoadTestContext<T>
         }
     }
 
-    internal void SaveReportResult()
+    internal void SaveReportResult(LoadTestResult result)
     {
-        if (Result != null)
+        if (!GenerateHtmlReport || result == null)
+            return;
+
+        try
         {
             string reportFileName = Path.Combine(
                 GlobalState.PathToFolder,
                 $"loadtest_report_{DateTime.UtcNow:yyyy-MM-dd_HH-mm-ss}_UTC.html");
 
-            HtmlReportGenerator.Save(Result, reportFileName);
+            HtmlReportGenerator.Save(result, reportFileName);
+        }
+        catch (Exception ex)
+        {
+            // Report failures must never discard an otherwise valid result.
+            DiagnosticLogger.Write(ex, GlobalState.PathToFolder);
         }
     }
 
