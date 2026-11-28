@@ -79,9 +79,9 @@ internal static class ConsoleOutput
             WriteMetric("Scenarios:", scenarios.ToString("N0"));
             WriteMetric("Warmup:", $"{warmupSeconds} seconds");
             WriteMetric("Measurement:", $"{durationSeconds} seconds");
+            WriteMetric("Test type:", stepAmount.HasValue ? "Stepped Load" : "Constant Load");
             if (stepAmount is int count)
             {
-                WriteMetric("Test type:", "Stepped Load");
                 WriteMetric("Steps:", count.ToString("N0"));
                 WriteMetric("Step duration:", $"{durationSeconds / count} seconds (+ remainder on last step)");
             }

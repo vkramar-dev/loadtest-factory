@@ -144,7 +144,7 @@
     <div class="panel section-pad"><div class="keyvals" id="step-summary"></div></div>
     <div class="headline"><div><h2>Performance within selected step</h2><span class="note" id="timeline-context"></span></div></div><div class="charts">
       <article class="panel"><div class="panel-head"><div><div class="panel-title">Throughput over time</div><div class="panel-sub">Completed operations / second · per time interval</div></div></div><div class="chartwrap" id="timeline-rps"></div></article>
-      <article class="panel"><div class="panel-head"><div><div class="panel-title">Latency over time</div><div class="panel-sub">Mean and maximum · ms</div></div></div><div class="chartwrap" id="timeline-latency"></div><div class="legend"><span><i style="background:#54d7d3"></i>Mean</span><span><i style="background:#ba9cff"></i>Maximum</span></div></article>
+      <article class="panel"><div class="panel-head"><div><div class="panel-title">Latency over time</div><div class="panel-sub">Mean and maximum · ms</div></div></div><div class="chartwrap" id="timeline-latency"></div><div class="legend"><span><i style="background:#54d7d3"></i>Mean</span><span><i style="background:#ba9cff"></i>Maximum</span><span><i style="height:0;border-top:2px dashed var(--muted)"></i>No data between points</span></div></article>
     </div>
     <div class="headline"><h2>Scenarios</h2><span class="note">Configured weights · stable window</span></div><div class="panel tablebox"><table id="scenarios"><thead><tr><th>Name</th><th>Weight</th><th>Count</th><th>Failed</th><th>Failure %</th><th>Mean RPS</th><th>Mean ms</th><th>P50 ms</th><th>P90 ms</th><th>P95 ms</th><th>P99 ms</th><th>P99.9 ms</th><th>Tail count</th><th>Tail failed</th></tr></thead><tbody></tbody></table></div>
     <div class="headline"><h2>Measured calls</h2><span class="note">Separate from scenario totals · calls may overlap or be nested</span></div><div class="panel tablebox"><table id="calls"><thead><tr><th>Name</th><th>Count</th><th>Failed</th><th>Failure %</th><th>Mean RPS</th><th>Mean ms</th><th>P50 ms</th><th>P90 ms</th><th>P95 ms</th><th>P99 ms</th><th>P99.9 ms</th><th>Tail count</th><th>Tail failed</th></tr></thead><tbody></tbody></table></div>
@@ -153,7 +153,7 @@
     </div>
   </section>
   <section><div class="headline"><h2>Load generator</h2><span class="note">Environment at test start · not the system under test</span></div><div class="detail-grid"><article class="panel detail"><h3>Environment</h3><dl class="keyvals" id="environment"></dl></article><article class="panel detail"><h3>Diagnostics</h3><dl class="keyvals" id="diagnostics"></dl></article></div></section>
-  <section><div class="headline"><h2>How to read this report</h2></div><div class="panel section-pad mini">A load step begins with stabilization. Operations starting in stabilization are excluded from stable statistics. Operations starting in the stable window but finishing at or after its end are reported in the completion tail of their originating step. The initial warm-up is not measured. Throughput and latency are shown for stable windows only; no percentiles are averaged across steps. Scenario totals do not include measured calls as additional executions. A missing latency or failure rate is shown as n/a, not zero. Timeline buckets may be grouped for long windows; grouped mean latency is weighted by completed operations. “Completed” describes execution, not a pass/fail performance threshold.</div></section>
+  <section><div class="headline"><h2>How to read this report</h2></div><div class="panel section-pad mini">A load step begins with stabilization. Operations starting in stabilization are excluded from stable statistics. Operations starting in the stable window but finishing at or after its end are reported in the completion tail of their originating step. The initial warm-up is not measured. Throughput and latency are shown for stable windows only; no percentiles are averaged across steps. Scenario totals do not include measured calls as additional executions. A missing latency or failure rate is shown as n/a, not zero. On the latency timeline, dots mark recorded intervals; dashed connectors bridge intervals with no completed operations and do not represent measured values. Timeline buckets may be grouped for long windows; grouped mean latency is weighted by completed operations. “Completed” describes execution, not a pass/fail performance threshold.</div></section>
   <footer class="foot"><span>LoadTest Factory · self-contained report · no network dependencies</span><span>Generated from SteppedLoadTestResult</span></footer>
 </main>
 <script type="application/json" id="loadtest-data">__LOAD_TEST_REPORT_DATA__</script>
@@ -218,14 +218,18 @@
     }
     if(bounds)svg.append(svgEl('text',{x:l+w/2,y:H-4,'text-anchor':'middle'},stepOptions.timeAxis?'Elapsed time (configured)':'Workers'));
     for(const s of series){
-      let path='',connected=false;
+      let path='',gaps='',connected=false,previous=-1;
       for(let i=0;i<s.values.length;i++){
         const v=s.values[i];if(v==null||!Number.isFinite(v)){connected=false;continue;}
         if(bounds){
           path+=(connected?' V'+y(v):' M'+pos(bounds[i])+' '+y(v))+' H'+pos(bounds[i+1]);
-        }else path+=(connected?' L':' M')+x(i)+' '+y(v);
-        connected=true;
+        }else {
+          path+=(connected?' L':' M')+x(i)+' '+y(v);
+          if(id==='timeline-latency'&&!connected&&previous>=0)gaps+=' M'+x(previous)+' '+y(s.values[previous])+' L'+x(i)+' '+y(v);
+        }
+        connected=true;previous=i;
       }
+      if(gaps)svg.append(svgEl('path',{d:gaps,fill:'none',stroke:s.color,'stroke-width':1.6,'stroke-dasharray':'4 5',opacity:.65,class:'missing-intervals'}));
       svg.append(svgEl('path',{d:path,stroke:s.color,class:bounds?'curve step-curve':'curve'}));
       for(let i=0;i<s.values.length;i++){
         const v=s.values[i];if(v==null||!Number.isFinite(v))continue;

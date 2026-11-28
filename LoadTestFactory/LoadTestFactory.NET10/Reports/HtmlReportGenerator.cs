@@ -54,6 +54,7 @@ public static partial class HtmlReportGenerator
         ExecutionStatistics overall = result.OverallStatistics ?? new();
         TestEnvironment env = result.Environment;
         var scenarios = (result.Scenarios ?? []).Where(s => s != null).ToArray();
+        var calls = (result.MeasuredCalls ?? []).Where(c => c != null).ToArray();
         var warnings = (result.Warnings ?? []).Where(w => w != null)
             .Select(w => new { code = w.DisplayCode, message = w.Message }).ToArray();
         GCPause[] pauses = (result.GcPauses ?? []).ToArray();
@@ -76,14 +77,15 @@ public static partial class HtmlReportGenerator
                 stats = ToStatistics(s.Statistics),
                 timeline = ToTimeline(s.Statistics?.Timeline)
             }).ToArray(),
-            errors = result.GetScenarioErrors().Select(row => new
+            calls = calls.Select(c => new
             {
-                scenario = (row.Name ?? "(unnamed)") + (row.IsTail ? " (completion tail)" : string.Empty),
-                type = row.Error.ExceptionType ?? "Unknown",
-                count = row.Error.Count,
-                firstSeconds = row.Error.FirstOccurrence.TotalSeconds,
-                lastSeconds = row.Error.LastOccurrence.TotalSeconds
+                name = c.Name ?? "(unnamed)",
+                stats = ToStatistics(c.Statistics),
+                timeline = ToTimeline(c.Statistics?.Timeline),
+                tailCount = c.CompletionTail?.TotalCount ?? 0,
+                tailFailed = c.CompletionTail?.FailedCount ?? 0
             }).ToArray(),
+            errors = GetReportErrors(result, calls).ToArray(),
             topFast = ToSamples(overall.Latency?.Top5Min),
             topSlow = ToSamples(overall.Latency?.Top5Max),
             excludedCompletions = result.CompletionTail?.TotalCount ?? 0,
@@ -114,6 +116,31 @@ public static partial class HtmlReportGenerator
             }
         };
     }
+
+    private static IEnumerable<object> GetReportErrors(LoadTestResult result, MeasuredCallResult[] calls)
+    {
+        foreach (var row in result.GetScenarioErrors())
+            yield return ToReportError("Scenario", row.Name, row.IsTail, row.Error);
+
+        foreach (var call in calls)
+        {
+            foreach (var error in call.Statistics?.Errors ?? [])
+                yield return ToReportError("Measured call", call.Name, false, error);
+            foreach (var error in call.CompletionTail?.Errors ?? [])
+                yield return ToReportError("Measured call", call.Name, true, error);
+        }
+    }
+
+    private static object ToReportError(string kind, string name, bool isTail, ErrorStatistics error) => new
+    {
+        name = name ?? "(unnamed)",
+        kind,
+        phase = isTail ? "Completion tail" : "Measurement",
+        type = error.ExceptionType ?? "Unknown",
+        count = error.Count,
+        firstSeconds = error.FirstOccurrence.TotalSeconds,
+        lastSeconds = error.LastOccurrence.TotalSeconds
+    };
 
     private static object ToStatistics(ExecutionStatistics stats)
     {
