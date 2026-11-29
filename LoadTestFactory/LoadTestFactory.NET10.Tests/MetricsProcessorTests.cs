@@ -68,8 +68,10 @@ public class MetricsProcessorTests
 
         var report = new LoadTestResult
         {
-            OverallStatistics = overall, CompletionTail = metrics.CompletionTail,
-            Scenarios = metrics.Scenarios, MeasurementDuration = TimeSpan.FromSeconds(1)
+            OverallStatistics = overall,
+            CompletionTail = metrics.CompletionTail,
+            Scenarios = metrics.Scenarios,
+            MeasurementDuration = TimeSpan.FromSeconds(1)
         };
         string console = report.ToString();
         int errorsHeading = console.IndexOf("ERRORS BY SCENARIO", StringComparison.Ordinal);
@@ -102,8 +104,15 @@ public class MetricsProcessorTests
             Assert.Equal(nameof(InvalidCastException), row.GetProperty("type").GetString());
             Assert.Equal(2L, row.GetProperty("count").GetInt64());
         });
-        Assert.Contains(rows, r => r.GetProperty("scenario").GetString() == failing.Name);
-        Assert.Contains(rows, r => r.GetProperty("scenario").GetString() == failing.Name + " (completion tail)");
+        Assert.Contains(rows, r =>
+            r.GetProperty("name").GetString() == failing.Name &&
+            r.GetProperty("kind").GetString() == "Scenario" &&
+            r.GetProperty("phase").GetString() == "Measurement");
+
+        Assert.Contains(rows, r =>
+            r.GetProperty("name").GetString() == failing.Name &&
+            r.GetProperty("kind").GetString() == "Scenario" &&
+            r.GetProperty("phase").GetString() == "Completion tail");
     }
 
     [Fact]

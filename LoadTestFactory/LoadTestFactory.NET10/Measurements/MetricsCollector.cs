@@ -7,8 +7,9 @@ unsafe internal sealed class MetricsCollector : IDisposable
 {
     public List<string> ResultTypes = new List<string>(["Success"]);
 
-    internal const int Capacity = 1_000_000;
-    internal static long InitialBufferBytes => 2L * Capacity * sizeof(Measurement);
+    internal int Capacity = 1_000_000;
+    internal int Capacity_Reserved = 1_000_000;
+    //internal static long InitialBufferBytes => 2L * Capacity * sizeof(Measurement);
     internal static readonly AsyncLocal<MetricsCollector> Current = new();
     Measurement* _measurements = null;
     Measurement* _measurements_reserved = null;
@@ -26,13 +27,14 @@ unsafe internal sealed class MetricsCollector : IDisposable
     readonly int _collectorNumber;
     private Task _AllocNewMemory = Task.CompletedTask;
     private bool _completed;
-    private long _completedMeasurementCount;
     private int _disposed;
     private string _pathToFolder;
     private object _lock = new();
 
     public MetricsCollector(int collectorNumber, string pathToFolder)
     {
+        Capacity = Capacity_Reserved = GlobalState.GetBufferCapacity();
+
         _collectorNumber = collectorNumber;
         _pathToFolder = pathToFolder;
 
@@ -100,7 +102,9 @@ unsafe internal sealed class MetricsCollector : IDisposable
 
         // Switch immediately to the prepared spare buffer.
         Measurement* oldAddress = _measurements;
+        int oldCapacity = Capacity;
         _measurements = _measurements_reserved;
+        Capacity = Capacity_Reserved;
         _measurements_reserved = null;
         _index = 0;
 
@@ -120,7 +124,7 @@ unsafe internal sealed class MetricsCollector : IDisposable
                                         $"load_test_{_collectorNumber}_{_MeasurementSegmentCounter}.bin");
 
 
-            ReadOnlySpan<byte> bytes = new(oldAddress, checked(Capacity * sizeof(Measurement)));
+            ReadOnlySpan<byte> bytes = new(oldAddress, checked(oldCapacity * sizeof(Measurement)));
 
             try
             {
@@ -134,8 +138,10 @@ unsafe internal sealed class MetricsCollector : IDisposable
                 NativeMemory.Free(oldAddress);
             }
 
+            Capacity_Reserved = GlobalState.GetBufferCapacity();
+
             _measurements_reserved = (Measurement*)NativeMemory.AllocZeroed(
-                                                                    (nuint)Capacity,
+                                                                    (nuint)Capacity_Reserved,
                                                                     (nuint)sizeof(Measurement));
 
             ++_MeasurementSegmentCounter;
@@ -164,13 +170,6 @@ unsafe internal sealed class MetricsCollector : IDisposable
     internal long BufferBlockingTicks => _bufferBlockingTicks;
     internal long MaxBufferBlockingTicks => _maxBufferBlockingTicks;
 
-    public long GetTotalMetrics()
-    {
-        return _completed
-            ? _completedMeasurementCount
-            : _index + (long)Capacity * _MeasurementSegmentCounter;
-    }
-
     // Explicit business operation: preserve the last partially-filled buffer.
     // Called after all workers stop, and before MetricsProcessor / Dispose.
     internal void Complete()
@@ -181,8 +180,6 @@ unsafe internal sealed class MetricsCollector : IDisposable
         // Previous full segment must be fully written before the final segment
         // becomes visible to the processing stage.
         _AllocNewMemory.GetAwaiter().GetResult();
-
-        _completedMeasurementCount = (long)Capacity * _MeasurementSegmentCounter + _index;
 
         if (_index > 0)
         {

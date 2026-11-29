@@ -30,20 +30,20 @@ TestScenario<int>[] tests = new TestScenario<int>[]
 };
 
 //LoadTestResult result = await LoadTestRunner.RunAsync(Enumerable.Range(0, 16).ToArray(), 20, 20, tests);
-SteppedLoadTestResult result = await LoadTestRunner.RunSteppedLoadAsync(Enumerable.Range(0, 100).ToArray(), 20, 120, 10, tests);
+SteppedLoadTestResult result = await LoadTestRunner.RunSteppedLoadAsync(Enumerable.Range(0, 100_000).ToArray(), 20, 200, 10, tests);
 
 
 static TestScenario<int> CreateScenario(string name, int weight)
 {
     return new TestScenario<int>(name, weight, async (context) =>
         {
-            await Task.Delay(1);
+            await Task.Delay(0);
 
             //throw new InvalidCastException();
 
-            await MeasuredCall.AsyncRun("test-001", () => Task.Delay(1));
+            await MeasuredCall.AsyncRun("test-001", () => Task.Delay(0));
 
-            await Task.Delay(2);
+            await Task.Delay(0);
             //await Task.CompletedTask;
         }
     );
@@ -55,15 +55,15 @@ static TestScenario<int> CreateScenario2(string name, int weight)
     {
         await Task.Delay(0);
 
-        await MeasuredCall.AsyncRun("test-001", () => Task.Delay(1));
+        await MeasuredCall.AsyncRun("test-001", () => Task.Delay(0));
 
-        await MeasuredCall.AsyncRun("test-002", () => Task.Delay(1));
+        await MeasuredCall.AsyncRun("test-002", () => Task.Delay(0));
 
-        await MeasuredCall.AsyncRun("test-001", () => Task.Delay(1));
+        await MeasuredCall.AsyncRun("test-001", () => Task.Delay(0));
 
         await Task.Delay(0);
 
-        await MeasuredCall.AsyncRun("test-003", () => Task.Delay(1));
+        await MeasuredCall.AsyncRun("test-003", () => Task.Delay(0));
         //await Task.CompletedTask;
     }
     );
@@ -77,7 +77,7 @@ static TestScenario<int> CreateScenario3(string name, int weight)
     Task.Run(async () =>
     {
         for (int i = 0; i < 100; i++)
-            await MeasuredCall.AsyncRun("test-001", () => Task.Delay(1));
+            await MeasuredCall.AsyncRun("test-001", () => Task.Delay(0));
     }),
     Task.Run(async () =>
     {

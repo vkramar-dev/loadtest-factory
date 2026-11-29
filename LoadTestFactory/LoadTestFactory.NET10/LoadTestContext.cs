@@ -12,6 +12,8 @@ internal static class GlobalState
 
     internal static string PathToFolder { get; private set; }
 
+    internal static volatile int CurrentWorkerAmount = 0;
+
     private static int IdCounter;
 
     private static int State;
@@ -23,6 +25,38 @@ internal static class GlobalState
                 "Another load test is already running.");
     }
 
+    internal static void AddWorker()
+    {
+        Interlocked.Increment(ref CurrentWorkerAmount);
+    }
+
+    internal static void ReduceWorker()
+    {
+        Interlocked.Decrement(ref CurrentWorkerAmount);
+    }
+
+    internal static int GetBufferCapacity()
+    {
+        int workers = CurrentWorkerAmount;
+
+        if (workers < 100)
+            return 1_000_000;
+
+        if (workers < 500)
+            return 500_000;
+
+        if (workers < 1_000)
+            return 250_000;
+
+        if (workers < 5_000)
+            return 100_000;
+
+        if (workers < 10_000)
+            return 50_000;
+
+        return 10_000;
+    }
+
     internal static void SetPathToFolder(string pathToFolder)
     {
         PathToFolder = pathToFolder;
@@ -32,6 +66,7 @@ internal static class GlobalState
 
     internal static void ReleaseState()
     {
+        CurrentWorkerAmount = 0;
         PathToFolder = null;
         IdResolver.Clear();
 
@@ -93,12 +128,12 @@ internal sealed class LoadTestContext<T>
         ValidateParams(ParallelContexts, WarmupInSeconds, DurationInSeconds, Scenarios, WorkingDirectory, stepAmount);
 
         ParallelAmount = ParallelContexts.Length;
-
+        GlobalState.CurrentWorkerAmount = ParallelAmount;
         GlobalState.SetPathToFolder(GetPathToFolder(WorkingDirectory));
 
         TestEnvironment = TestEnvironmentCollector.Capture(GlobalState.PathToFolder);
         StartupWarning = TestEnvironmentCollector.GetStartupWarnings(
-            TestEnvironment, checked(MetricsCollector.InitialBufferBytes * ParallelAmount));
+            TestEnvironment, checked(2L * GlobalState.GetBufferCapacity() * 24 * ParallelAmount));
 
         if (IsConsoleOutput)
         {
@@ -132,7 +167,7 @@ internal sealed class LoadTestContext<T>
 
         ArgumentNullException.ThrowIfNull(parallelContexts);
         ArgumentOutOfRangeException.ThrowIfLessThan(parallelContexts.Length, 1, nameof(parallelContexts));
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(parallelContexts.Length, 1024, nameof(parallelContexts));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(parallelContexts.Length, 100_000, nameof(parallelContexts));
 
         ArgumentOutOfRangeException.ThrowIfNegative(warmupInSeconds);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(warmupInSeconds, MaxDurationInSeconds);
@@ -155,8 +190,8 @@ internal sealed class LoadTestContext<T>
                 "At least one scenario is required.",
                 nameof(scenarios));
 
-        for(int i = 0; i < scenarios.Length; ++i)
-            for(int j = scenarios.Length - 1; j > i; --j)
+        for (int i = 0; i < scenarios.Length; ++i)
+            for (int j = scenarios.Length - 1; j > i; --j)
                 if (scenarios[i].Name == scenarios[j].Name)
                     throw new DuplicateNameException($"Duplicated scenario: {scenarios[j].Name}");
 

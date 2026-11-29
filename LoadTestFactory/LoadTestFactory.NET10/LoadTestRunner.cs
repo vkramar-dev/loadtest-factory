@@ -38,7 +38,7 @@ public static class LoadTestRunner
         CancellationToken cancellationToken = default)
     {
         GlobalState.CaptureState();
-
+        
         LoadTestContext<T> ctx = null;
 
         try
@@ -174,7 +174,10 @@ public static class LoadTestRunner
                 while (!ct.IsCancellationRequested)
                 {
                     if (Stopwatch.GetTimestamp() >= measurementStartTimestamp)
+                    {
+                        GlobalState.ReduceWorker();
                         break;
+                    }
 
                     TestScenario<T> scenario = iterator.Next();
                     await scenario.ExecuteSafeAsync(context);
@@ -193,6 +196,8 @@ public static class LoadTestRunner
                         TimeSpan.FromSeconds((double)remainingTicks / Stopwatch.Frequency),
                         ct);
                 }
+
+                GlobalState.AddWorker();
 
                 while (!ct.IsCancellationRequested)
                 {

@@ -36,13 +36,18 @@ public class MeasuredCallTests
         }
 
         Assert.Equal(1, calls);
-        Assert.Equal(measure ? 1L : 0L, run.Collector.GetTotalMetrics());
+        
         if (measure)
         {
             var result = await run.ReadAsync();
             var stats = Assert.Single(result.MeasuredCalls, c => c.Name == "success").Statistics;
             Assert.Equal(1L, stats.SuccessCount);
             Assert.Equal(0L, stats.FailedCount);
+        }
+        else
+        {
+            run.Collector.Complete();
+            Assert.Empty(run.Collector.GetCompletedSegmentFiles());
         }
     }
 
@@ -90,7 +95,7 @@ public class MeasuredCallTests
 
         Assert.Same(expected, await Assert.ThrowsAsync<ApplicationException>(() => call));
         Assert.Equal(1, calls);
-        Assert.Equal(measure ? 1L : 0L, run.Collector.GetTotalMetrics());
+        
         if (measure)
         {
             var result = await run.ReadAsync();
@@ -98,6 +103,11 @@ public class MeasuredCallTests
             Assert.Equal(1L, stats.TotalCount);
             Assert.Equal(1L, stats.FailedCount);
             Assert.Equal(nameof(ApplicationException), Assert.Single(stats.Errors).ExceptionType);
+        }
+        else
+        {
+            run.Collector.Complete();
+            Assert.Empty(run.Collector.GetCompletedSegmentFiles());
         }
     }
 }
