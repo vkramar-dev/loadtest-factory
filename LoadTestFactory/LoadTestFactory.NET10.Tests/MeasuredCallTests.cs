@@ -102,7 +102,7 @@ public class MeasuredCallTests
             var stats = Assert.Single(result.MeasuredCalls, c => c.Name == "failed").Statistics;
             Assert.Equal(1L, stats.TotalCount);
             Assert.Equal(1L, stats.FailedCount);
-            Assert.Equal(nameof(ApplicationException), Assert.Single(stats.Errors).ExceptionType);
+            Assert.Equal(typeof(ApplicationException).FullName, Assert.Single(stats.Errors).ExceptionType);
         }
         else
         {

@@ -139,7 +139,7 @@ public class MeasuredCallReportTests
             Assert.Contains(root.GetProperty("errors").EnumerateArray(), e =>
                 e.GetProperty("kind").GetString() == "Measured call" &&
                 e.GetProperty("name").GetString() == "failed" &&
-                e.GetProperty("type").GetString() == nameof(InvalidOperationException));
+                e.GetProperty("type").GetString() == typeof(InvalidOperationException).FullName);
         }
         finally { directory.Delete(recursive: true); }
     }
