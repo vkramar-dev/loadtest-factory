@@ -14,6 +14,10 @@ internal static class GlobalState
 
     internal static string PathToFolder { get; private set; }
 
+    private const string MutexName = "LoadTestEngine";
+
+    private static Mutex InstanceMutex;
+
     private static int IdCounter;
 
     private static int State;
@@ -23,6 +27,34 @@ internal static class GlobalState
         if (Interlocked.CompareExchange(ref State, 1, 0) != 0)
             throw new InvalidOperationException(
                 "Another load test is already running.");
+
+        try
+        {
+            Mutex mutex = new(
+                false,
+                MutexName,
+                new NamedWaitHandleOptions
+                {
+                    CurrentUserOnly = false,
+                    CurrentSessionOnly = false
+                },
+                out bool createdNew);
+
+            if (!createdNew)
+            {
+                mutex.Dispose();
+
+                throw new InvalidOperationException(
+                    "Another load test is already running.");
+            }
+
+            InstanceMutex = mutex;
+        }
+        catch
+        {
+            Interlocked.Exchange(ref State, 0);
+            throw;
+        }
     }
 
     internal static void SetPathToFolder(string pathToFolder)
@@ -34,10 +66,18 @@ internal static class GlobalState
 
     internal static void ReleaseState()
     {
-        PathToFolder = null;
-        IdResolver.Clear();
+        try
+        {
+            PathToFolder = null;
+            IdResolver.Clear();
+        }
+        finally
+        {
+            InstanceMutex?.Dispose();
+            InstanceMutex = null;
 
-        Interlocked.Exchange(ref State, 0);
+            Interlocked.Exchange(ref State, 0);
+        }
     }
 }
 
@@ -162,15 +202,14 @@ internal sealed class LoadTestContext<T>
         ArgumentOutOfRangeException.ThrowIfGreaterThan(scenarios.Length, 100, nameof(scenarios.Length));
 
         for (int i = 0; i < scenarios.Length; ++i)
+            ArgumentNullException.ThrowIfNull(scenarios[i], nameof(scenarios));
+
+        for (int i = 0; i < scenarios.Length; ++i)
             for (int j = scenarios.Length - 1; j > i; --j)
                 if (scenarios[i].Name == scenarios[j].Name)
                     throw new DuplicateNameException($"Duplicated scenario: {scenarios[j].Name}");
 
-        for (int i = 0; i < scenarios.Length; ++i)
-            ArgumentNullException.ThrowIfNull(scenarios[i].MethodHandler, nameof(scenarios));
-
-
-            if (workingDirectory != null)
+        if (workingDirectory != null)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(workingDirectory);
             Path.GetFullPath(workingDirectory);
