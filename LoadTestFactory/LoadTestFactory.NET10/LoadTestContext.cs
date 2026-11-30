@@ -3,11 +3,14 @@ using LoadTestFactory.Notifications;
 using LoadTestFactory.Reports;
 using System.Collections.Concurrent;
 using System.Data;
+using System.Runtime.CompilerServices;
 
 namespace LoadTestFactory;
 
 internal static class GlobalState
 {
+    internal const int MaxCollectorAmount = 1000;
+
     internal readonly static ConcurrentDictionary<string, int> IdResolver = new();
 
     internal static string PathToFolder { get; private set; }
@@ -25,37 +28,37 @@ internal static class GlobalState
                 "Another load test is already running.");
     }
 
-    internal static void AddWorker()
-    {
-        Interlocked.Increment(ref CurrentWorkerAmount);
-    }
+    //internal static void AddWorker()
+    //{
+    //    Interlocked.Increment(ref CurrentWorkerAmount);
+    //}
 
-    internal static void ReduceWorker()
-    {
-        Interlocked.Decrement(ref CurrentWorkerAmount);
-    }
+    //internal static void ReduceWorker()
+    //{
+    //    Interlocked.Decrement(ref CurrentWorkerAmount);
+    //}
 
-    internal static int GetBufferCapacity()
-    {
-        int workers = CurrentWorkerAmount;
+    //internal static int GetBufferCapacity()
+    //{
+    //    int workers = CurrentWorkerAmount;
 
-        if (workers < 100)
-            return 1_000_000;
+    //    if (workers < 100)
+    //        return 1_000_000;
 
-        if (workers < 500)
-            return 500_000;
+    //    if (workers < 500)
+    //        return 500_000;
 
-        if (workers < 1_000)
-            return 250_000;
+    //    if (workers < 1_000)
+    //        return 250_000;
 
-        if (workers < 5_000)
-            return 100_000;
+    //    if (workers < 5_000)
+    //        return 100_000;
 
-        if (workers < 10_000)
-            return 50_000;
+    //    if (workers < 10_000)
+    //        return 50_000;
 
-        return 10_000;
-    }
+    //    return 10_000;
+    //}
 
     internal static void SetPathToFolder(string pathToFolder)
     {
@@ -128,12 +131,11 @@ internal sealed class LoadTestContext<T>
         ValidateParams(ParallelContexts, WarmupInSeconds, DurationInSeconds, Scenarios, WorkingDirectory, stepAmount);
 
         ParallelAmount = ParallelContexts.Length;
-        GlobalState.CurrentWorkerAmount = ParallelAmount;
         GlobalState.SetPathToFolder(GetPathToFolder(WorkingDirectory));
 
         TestEnvironment = TestEnvironmentCollector.Capture(GlobalState.PathToFolder);
         StartupWarning = TestEnvironmentCollector.GetStartupWarnings(
-            TestEnvironment, checked(2L * GlobalState.GetBufferCapacity() * 24 * ParallelAmount));
+            TestEnvironment, checked(2L * MetricsCollector.Capacity * 24 * Math.Min(ParallelAmount, GlobalState.MaxCollectorAmount)));
 
         if (IsConsoleOutput)
         {
@@ -148,8 +150,9 @@ internal sealed class LoadTestContext<T>
             }
         }
 
-        Collectors = new MetricsCollector[ParallelAmount];
-        for (int i = 0; i < ParallelAmount; ++i)
+        int amount = Math.Min(ParallelAmount, GlobalState.MaxCollectorAmount);
+        Collectors = new MetricsCollector[amount];
+        for (int i = 0; i < amount; ++i)
             Collectors[i] = new MetricsCollector(i, GlobalState.PathToFolder);
 
         ScenariosCircle = new FullyFragmentedTestScenarioCircle<T>(Scenarios);
@@ -167,7 +170,7 @@ internal sealed class LoadTestContext<T>
 
         ArgumentNullException.ThrowIfNull(parallelContexts);
         ArgumentOutOfRangeException.ThrowIfLessThan(parallelContexts.Length, 1, nameof(parallelContexts));
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(parallelContexts.Length, 100_000, nameof(parallelContexts));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(parallelContexts.Length, 1_000_000, nameof(parallelContexts));
 
         ArgumentOutOfRangeException.ThrowIfNegative(warmupInSeconds);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(warmupInSeconds, MaxDurationInSeconds);

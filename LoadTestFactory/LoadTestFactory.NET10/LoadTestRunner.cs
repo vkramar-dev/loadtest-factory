@@ -76,7 +76,7 @@ public static class LoadTestRunner
                     await scenario.ExecuteSafeAsync(context);
                 }
 
-                MetricsCollector currentCollector = ctx.Collectors[i];
+                MetricsCollector currentCollector = ctx.Collectors[i % GlobalState.MaxCollectorAmount];
                 MetricsCollector.Current.Value = currentCollector;
 
                 while (!ct.IsCancellationRequested)
@@ -174,20 +174,16 @@ public static class LoadTestRunner
                 while (!ct.IsCancellationRequested)
                 {
                     if (Stopwatch.GetTimestamp() >= measurementStartTimestamp)
-                    {
-                        GlobalState.ReduceWorker();
                         break;
-                    }
 
                     TestScenario<T> scenario = iterator.Next();
                     await scenario.ExecuteSafeAsync(context);
                 }
 
-                MetricsCollector currentCollector = ctx.Collectors[i];
+                MetricsCollector currentCollector = ctx.Collectors[i % GlobalState.MaxCollectorAmount];
                 MetricsCollector.Current.Value = currentCollector;
 
                 long activationTimestamp = measurementStartTimestamp + delays[i] * Stopwatch.Frequency;
-
                 long remainingTicks = activationTimestamp - Stopwatch.GetTimestamp();
 
                 if (remainingTicks > 0)
@@ -196,8 +192,6 @@ public static class LoadTestRunner
                         TimeSpan.FromSeconds((double)remainingTicks / Stopwatch.Frequency),
                         ct);
                 }
-
-                GlobalState.AddWorker();
 
                 while (!ct.IsCancellationRequested)
                 {

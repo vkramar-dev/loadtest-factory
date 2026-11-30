@@ -7,9 +7,7 @@ unsafe internal sealed class MetricsCollector : IDisposable
 {
     public List<string> ResultTypes = new List<string>(["Success"]);
 
-    internal int Capacity = 1_000_000;
-    internal int Capacity_Reserved = 1_000_000;
-    //internal static long InitialBufferBytes => 2L * Capacity * sizeof(Measurement);
+    internal const int Capacity = 100_000;
     internal static readonly AsyncLocal<MetricsCollector> Current = new();
     Measurement* _measurements = null;
     Measurement* _measurements_reserved = null;
@@ -33,11 +31,9 @@ unsafe internal sealed class MetricsCollector : IDisposable
 
     public MetricsCollector(int collectorNumber, string pathToFolder)
     {
-        Capacity = Capacity_Reserved = GlobalState.GetBufferCapacity();
-
         _collectorNumber = collectorNumber;
         _pathToFolder = pathToFolder;
-
+        
         _measurements = (Measurement*)NativeMemory.AllocZeroed(
             (nuint)Capacity,
             (nuint)sizeof(Measurement));
@@ -102,9 +98,7 @@ unsafe internal sealed class MetricsCollector : IDisposable
 
         // Switch immediately to the prepared spare buffer.
         Measurement* oldAddress = _measurements;
-        int oldCapacity = Capacity;
         _measurements = _measurements_reserved;
-        Capacity = Capacity_Reserved;
         _measurements_reserved = null;
         _index = 0;
 
@@ -124,7 +118,7 @@ unsafe internal sealed class MetricsCollector : IDisposable
                                         $"load_test_{_collectorNumber}_{_MeasurementSegmentCounter}.bin");
 
 
-            ReadOnlySpan<byte> bytes = new(oldAddress, checked(oldCapacity * sizeof(Measurement)));
+            ReadOnlySpan<byte> bytes = new(oldAddress, checked(Capacity * sizeof(Measurement)));
 
             try
             {
@@ -138,10 +132,10 @@ unsafe internal sealed class MetricsCollector : IDisposable
                 NativeMemory.Free(oldAddress);
             }
 
-            Capacity_Reserved = GlobalState.GetBufferCapacity();
+            //Capacity_Reserved = GlobalState.GetBufferCapacity();
 
             _measurements_reserved = (Measurement*)NativeMemory.AllocZeroed(
-                                                                    (nuint)Capacity_Reserved,
+                                                                    (nuint)Capacity,
                                                                     (nuint)sizeof(Measurement));
 
             ++_MeasurementSegmentCounter;
