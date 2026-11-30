@@ -117,17 +117,18 @@ public sealed class SteppedLoadTestResult
         {
             sb.AppendLine();
             sb.AppendLine("GENERATOR DIAGNOSTICS:");
-            if (GcPauses.Count > 0)
-            {
-                sb.AppendLine($"GC pauses: {GcPauses.Count:N0}");
-                sb.AppendLine($"GC pause time: {GcPauses.Sum(p => Math.Max(0, p.EndMs - p.StartMs)):N0} ms");
-            }
             if (Engine.BufferBlockingCount > 0)
             {
                 sb.AppendLine($"Storage buffer waits: {Engine.BufferBlockingCount:N0}");
                 sb.AppendLine($"Total wait time: {Engine.TotalBufferBlockingTime:c}");
                 sb.AppendLine($"Longest wait: {Engine.MaxBufferBlockingTime:c}");
             }
+        }
+        if (GcPauses.Count > 0)
+        {
+            sb.AppendLine();
+            GCPauseReporting.AppendSummary(sb, GcPauses, MeasurementDuration);
+            GCPauseReporting.AppendStepSummary(sb, this);
         }
         if (includeWarnings && Warnings.Count > 0)
         {

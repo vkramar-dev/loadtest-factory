@@ -76,10 +76,11 @@ public static partial class HtmlReportGenerator
                 topSlow = ToSamples(step.OverallStatistics.Latency.Top5Max)
             }).ToArray(),
             warnings = result.Warnings.Select(w => new { code = w.DisplayCode, message = w.Message }).ToArray(),
+            gcPauses = ToGCPauseData(result.GcPauses ?? []),
             diagnostics = new
             {
-                gcCount = result.GcPauses.Count,
-                gcDurationMs = result.GcPauses.Sum(p => Math.Max(0L, p.EndMs - p.StartMs)),
+                gcCount = (result.GcPauses?.Count ?? 0),
+                gcDurationMs = (result.GcPauses ?? []).Sum(p => p.Duration.TotalMilliseconds),
                 bufferWaits = result.Engine.BufferBlockingCount,
                 totalWaitMs = result.Engine.TotalBufferBlockingTime.TotalMilliseconds,
                 longestWaitMs = result.Engine.MaxBufferBlockingTime.TotalMilliseconds

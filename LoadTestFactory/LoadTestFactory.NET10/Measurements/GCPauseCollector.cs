@@ -4,7 +4,30 @@ using System.Diagnostics.Tracing;
 
 namespace LoadTestFactory.Measurements;
 
-public readonly record struct GCPause(long StartMs, long EndMs);
+/// <summary>A GC suspension interval within the load generator's measurement window.</summary>
+public readonly record struct GCPause(long StartMs, long EndMs)
+{
+    private readonly TimeSpan? _startTime;
+    private readonly TimeSpan? _endTime;
+
+    /// <summary>Gets the start offset from measurement start, before whole-millisecond rounding.</summary>
+    public TimeSpan StartTime => _startTime is TimeSpan start &&
+        StartMs == (long)Math.Floor(start.TotalMilliseconds) ? start : TimeSpan.FromMilliseconds(StartMs);
+
+    /// <summary>Gets the end offset from measurement start, before whole-millisecond rounding.</summary>
+    public TimeSpan EndTime => _endTime is TimeSpan end &&
+        EndMs == (long)Math.Ceiling(end.TotalMilliseconds) ? end : TimeSpan.FromMilliseconds(EndMs);
+
+    /// <summary>Gets the duration of the pause within the measurement window.</summary>
+    public TimeSpan Duration => EndTime > StartTime ? EndTime - StartTime : TimeSpan.Zero;
+
+    internal GCPause(TimeSpan start, TimeSpan end)
+        : this((long)Math.Floor(start.TotalMilliseconds), (long)Math.Ceiling(end.TotalMilliseconds))
+    {
+        _startTime = start;
+        _endTime = end;
+    }
+}
 
 public sealed class GCPauseCollector : EventListener
 {
@@ -113,13 +136,13 @@ public sealed class GCPauseCollector : EventListener
                     continue;
 
                 result.Add(new GCPause(
-                    (long)Math.Floor((start - measurementStartTimestamp)
-                        * 1000.0 / Stopwatch.Frequency),
-                    (long)Math.Ceiling((end - measurementStartTimestamp)
-                        * 1000.0 / Stopwatch.Frequency)));
+                    TimeSpan.FromTicks((long)Math.Round((start - measurementStartTimestamp)
+                        * TimeSpan.TicksPerSecond / Stopwatch.Frequency)),
+                    TimeSpan.FromTicks((long)Math.Round((end - measurementStartTimestamp)
+                        * TimeSpan.TicksPerSecond / Stopwatch.Frequency))));
             }
 
-            return result.ToArray();
+            return result.OrderBy(p => p.StartTime).ToArray();
         }
     }
 }

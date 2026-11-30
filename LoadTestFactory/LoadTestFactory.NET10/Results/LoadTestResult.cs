@@ -190,15 +190,9 @@ public sealed class LoadTestResult
             sb.AppendLine($"  {name}{phase}: {error.ExceptionType} ({error.Count:N0})");
         }
 
-        long gcDurationMs = 0;
-        if (GcPauses != null)
-        {
-            foreach (var pause in GcPauses)
-                gcDurationMs += Math.Max(0, pause.EndMs - pause.StartMs);
-        }
         long gcPauseCount = GcPauses?.Count ?? 0;
         EngineDiagnostics engine = Engine ?? new();
-        bool showDiagnostics = gcPauseCount > 0 || gcDurationMs > 0 ||
+        bool showDiagnostics = gcPauseCount > 0 ||
             engine.BufferBlockingCount > 0 ||
             engine.TotalBufferBlockingTime > TimeSpan.Zero ||
             engine.MaxBufferBlockingTime > TimeSpan.Zero;
@@ -207,16 +201,18 @@ public sealed class LoadTestResult
         {
             sb.AppendLine();
             sb.AppendLine("GENERATOR DIAGNOSTICS:");
-            if (gcPauseCount > 0)
-                AppendMetric(sb, "GC pauses:", gcPauseCount.ToString("N0"));
-            if (gcDurationMs > 0)
-                AppendMetric(sb, "GC pause time:", $"{gcDurationMs:N0} ms");
             if (engine.BufferBlockingCount > 0)
                 AppendMetric(sb, "Storage buffer waits:", engine.BufferBlockingCount.ToString("N0"));
             if (engine.TotalBufferBlockingTime > TimeSpan.Zero)
                 AppendMetric(sb, "Total wait time:", FormatDuration(engine.TotalBufferBlockingTime));
             if (engine.MaxBufferBlockingTime > TimeSpan.Zero)
                 AppendMetric(sb, "Longest wait:", FormatDuration(engine.MaxBufferBlockingTime));
+        }
+
+        if (gcPauseCount > 0)
+        {
+            sb.AppendLine();
+            GCPauseReporting.AppendSummary(sb, GcPauses, MeasurementDuration);
         }
 
         if (includeWarnings && Warnings != null && Warnings.Count > 0)

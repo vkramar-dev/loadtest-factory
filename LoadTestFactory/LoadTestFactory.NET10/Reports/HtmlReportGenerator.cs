@@ -49,6 +49,12 @@ public static partial class HtmlReportGenerator
         return reader.ReadToEnd();
     }
 
+    private static object[] ToGCPauseData(IEnumerable<GCPause> pauses) => pauses
+        .OrderBy(p => p.StartTime)
+        .Select(p => new { startMs = p.StartTime.TotalMilliseconds,
+            endMs = p.EndTime.TotalMilliseconds, durationMs = p.Duration.TotalMilliseconds })
+        .ToArray();
+
     private static object BuildReportData(LoadTestResult result)
     {
         ExecutionStatistics overall = result.OverallStatistics ?? new();
@@ -90,10 +96,11 @@ public static partial class HtmlReportGenerator
             topSlow = ToSamples(overall.Latency?.Top5Max),
             excludedCompletions = result.CompletionTail?.TotalCount ?? 0,
             warnings,
+            gcPauses = ToGCPauseData(pauses),
             diagnostics = new
             {
                 gcCount = pauses.Length,
-                gcDurationMs = pauses.Sum(p => Math.Max(0L, p.EndMs - p.StartMs)),
+                gcDurationMs = pauses.Sum(p => p.Duration.TotalMilliseconds),
                 bufferWaits = diagnostics.BufferBlockingCount,
                 totalWaitMs = diagnostics.TotalBufferBlockingTime.TotalMilliseconds,
                 longestWaitMs = diagnostics.MaxBufferBlockingTime.TotalMilliseconds

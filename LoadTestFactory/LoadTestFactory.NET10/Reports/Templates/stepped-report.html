@@ -119,6 +119,15 @@
     @media(max-width:950px){.step-group-body .charts,.step-group-body .detail-grid{grid-template-columns:minmax(0,1fr)}}
     @media(max-width:500px){.step-group-header{padding:10px 12px;gap:8px}.step-group-header .toolbar{width:100%}.step-group-header select{flex:1;min-width:0}.step-group-body{padding:10px}.step-group-body .section-pad{padding:12px}.step-group-header .note{font-size:11px}}
     @media print{.step-group{background:#fff;border-color:#9bb2bf}.step-group-header{position:static;background:#eef5f7;box-shadow:none;border-color:#9bb2bf}.step-group-header h2{color:#244a55}.step-group-header select{color:#17212b;background:#fff}.step-group-body{padding:10px}}
+    .gc-toggle {display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:12px;cursor:pointer;margin-right:12px}
+    .gc-toggle[hidden] {display:none}
+    .gc-toggle input {accent-color:#ff8c90}
+    .gc-band {fill:#ff8c90;opacity:.17;pointer-events:none}
+    .gc-marker {stroke:#ff8c90;stroke-width:1;stroke-dasharray:3 3;pointer-events:none}
+    .gc-hit {fill:#ff8c90;opacity:.85;cursor:help}
+    .gc-pagination {display:flex;align-items:center;gap:10px;padding:12px 16px;justify-content:flex-end;color:var(--muted);font-size:12px}
+    .gc-pagination button {font:inherit;color:var(--fg);background:var(--panel2,#182634);border:1px solid var(--stroke);border-radius:5px;padding:5px 10px;cursor:pointer}
+    .gc-pagination button:disabled {opacity:.4;cursor:default}
   </style>
 </head>
 <body>
@@ -142,7 +151,7 @@
     <header class="step-group-header"><div><h2 id="step-group-title">Step details</h2><div class="note" id="step-context" aria-live="polite"></div></div><div class="toolbar"><label for="step-picker" class="note">Load step</label><select id="step-picker"></select></div></header>
     <div class="step-group-body">
     <div class="panel section-pad"><div class="keyvals" id="step-summary"></div></div>
-    <div class="headline"><div><h2>Performance within selected step</h2><span class="note" id="timeline-context"></span></div></div><div class="charts">
+    <div class="headline"><div><h2>Performance within selected step</h2><span class="note" id="timeline-context"></span></div><label class="gc-toggle" id="gc-toggle-label" hidden><input type="checkbox" id="gc-toggle" checked> Show GC pauses</label></div><div class="charts">
       <article class="panel"><div class="panel-head"><div><div class="panel-title">Throughput over time</div><div class="panel-sub">Completed operations / second · per time interval</div></div></div><div class="chartwrap" id="timeline-rps"></div></article>
       <article class="panel"><div class="panel-head"><div><div class="panel-title">Latency over time</div><div class="panel-sub">Mean and maximum · ms</div></div></div><div class="chartwrap" id="timeline-latency"></div><div class="legend"><span><i style="background:#54d7d3"></i>Mean</span><span><i style="background:#ba9cff"></i>Maximum</span><span><i style="height:0;border-top:2px dashed var(--muted)"></i>No data between points</span></div></article>
     </div>
@@ -153,7 +162,8 @@
     </div>
   </section>
   <section><div class="headline"><h2>Load generator</h2><span class="note">Environment at test start · not the system under test</span></div><div class="detail-grid"><article class="panel detail"><h3>Environment</h3><dl class="keyvals" id="environment"></dl></article><article class="panel detail"><h3>Diagnostics</h3><dl class="keyvals" id="diagnostics"></dl></article></div></section>
-  <section><div class="headline"><h2>How to read this report</h2></div><div class="panel section-pad mini">A load step begins with stabilization. Operations starting in stabilization are excluded from stable statistics. Operations starting in the stable window but finishing at or after its end are reported in the completion tail of their originating step. The initial warm-up is not measured. Throughput and latency are shown for stable windows only; no percentiles are averaged across steps. Scenario totals do not include measured calls as additional executions. A missing latency or failure rate is shown as n/a, not zero. On the latency timeline, dots mark recorded intervals; dashed connectors bridge intervals with no completed operations and do not represent measured values. Timeline buckets may be grouped for long windows; grouped mean latency is weighted by completed operations. “Completed” describes execution, not a pass/fail performance threshold.</div></section>
+  <section id="gc-section" hidden><div class="headline"><h2>GC pauses</h2><span class="note">Load generator only · offsets from measurement start · clipped to measurement window</span></div><div class="panel detail"><dl class="keyvals" id="gc-summary"></dl></div><div class="panel tablebox" style="margin-top:12px"><table id="gc-table"><thead><tr><th>Pause</th><th>Start (s)</th><th>End (s)</th><th>Duration (ms)</th></tr></thead><tbody></tbody></table><div class="gc-pagination"><span id="gc-page"></span><button id="gc-prev" type="button">Previous</button><button id="gc-next" type="button">Next</button></div></div></section>
+    <section><div class="headline"><h2>How to read this report</h2></div><div class="panel section-pad mini">A load step begins with stabilization. Operations starting in stabilization are excluded from stable statistics. Operations starting in the stable window but finishing at or after its end are reported in the completion tail of their originating step. The initial warm-up is not measured. Throughput and latency are shown for stable windows only; no percentiles are averaged across steps. Scenario totals do not include measured calls as additional executions. A missing latency or failure rate is shown as n/a, not zero. On the latency timeline, dots mark recorded intervals; dashed connectors bridge intervals with no completed operations and do not represent measured values. Timeline buckets may be grouped for long windows; grouped mean latency is weighted by completed operations. “Completed” describes execution, not a pass/fail performance threshold.</div></section>
   <footer class="foot"><span>LoadTest Factory · self-contained report · no network dependencies</span><span>Generated from SteppedLoadTestResult</span></footer>
 </main>
 <script type="application/json" id="loadtest-data">__LOAD_TEST_REPORT_DATA__</script>
@@ -195,20 +205,50 @@
   const colors=['#54d7d3','#7aa8ff','#ba9cff','#ff8c90','#ffd07a'];
   const NS='http://www.w3.org/2000/svg';
   function svgEl(tag,attrs={},text){const n=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(text!=null)n.textContent=text;return n;}
+
+  const gcPauses=(data.gcPauses||[]).filter(p=>Number.isFinite(p.startMs)&&Number.isFinite(p.endMs)&&p.endMs>=p.startMs).sort((a,b)=>a.startMs-b.startMs);
+  const gcSeconds=v=>(v/1000).toFixed(6), gcMs=v=>v>0&&v<.001?'< 0.001':v.toFixed(3);
+  function gcStats(pauses,windowMs){let total=0,max=0;for(const p of pauses){const d=Math.max(0,p.endMs-p.startMs);total+=d;max=Math.max(max,d);}return {count:pauses.length,total,max,mean:pauses.length?total/pauses.length:0,percent:windowMs>0?total/windowMs*100:0};}
+  function gcInWindow(startMs,endMs){return gcPauses.filter(p=>p.startMs<endMs&&p.endMs>startMs).map(p=>({startMs:Math.max(p.startMs,startMs)-startMs,endMs:Math.min(p.endMs,endMs)-startMs}));}
+  function renderGcTable(){
+    $('gc-section').hidden=!gcPauses.length;$('gc-toggle-label').hidden=!gcPauses.length;
+    if(!gcPauses.length)return;
+    const st=gcStats(gcPauses,data.durationSeconds*1000),summary=$('gc-summary');
+    for(const [key,value] of [['Recorded pauses',String(st.count)],['Total pause time',gcMs(st.total)+' ms'],['Mean pause',gcMs(st.mean)+' ms'],['Longest pause',gcMs(st.max)+' ms'],['Pause time / measurement',st.percent.toFixed(3)+'%']])pair(summary,key,value);
+    let page=0;const pageSize=100,body=$('gc-table').querySelector('tbody');
+    function render(){const start=page*pageSize,end=Math.min(start+pageSize,gcPauses.length);body.replaceChildren();for(let i=start;i<end;i++){const p=gcPauses[i],tr=document.createElement('tr');for(const val of [i+1,gcSeconds(p.startMs),gcSeconds(p.endMs),gcMs(Math.max(0,p.endMs-p.startMs))]){const td=document.createElement('td');td.textContent=String(val);tr.append(td);}body.append(tr);}$('gc-page').textContent=(start+1)+'–'+end+' of '+gcPauses.length;$('gc-prev').disabled=page===0;$('gc-next').disabled=end===gcPauses.length;}
+    $('gc-prev').addEventListener('click',()=>{page--;render();});$('gc-next').addEventListener('click',()=>{page++;render();});render();
+  }
+  // Use the chart's actual time axis. Dense events at the same display pixel
+  // share a marker; individual timestamps remain in the paginated table.
+  function gcLayer(svg,pauses,pos,left,right,top,bottom){
+    const hits=[];if(!$('gc-toggle').checked)return hits;
+    const groups=new Map();for(const p of pauses){const x=Math.max(left,Math.min(right,pos(p.startMs/1000))),end=Math.max(x,Math.min(right,pos(p.endMs/1000))),key=Math.round(x);let g=groups.get(key);if(!g){g={x,end,count:0,details:[]};groups.set(key,g);}g.x=Math.min(g.x,x);g.end=Math.max(g.end,end);g.count++;if(g.details.length<5)g.details.push(p);}
+    for(const g of groups.values()){
+      const x=g.x,end=g.end;
+      svg.append(svgEl('rect',{x,y:top,width:Math.max(1,end-x),height:bottom-top,class:'gc-band'}),svgEl('line',{x1:x,x2:x,y1:top,y2:bottom,class:'gc-marker'}));
+      const hit=svgEl('rect',{x:Math.max(left,Math.min(right-7,x-3)),y:top,width:7,height:9,class:'gc-hit',tabindex:0});
+      const title=g.details.map(p=>'GC pause: '+gcSeconds(p.startMs)+'–'+gcSeconds(p.endMs)+' s · '+gcMs(p.endMs-p.startMs)+' ms').join('\n')+(g.count>g.details.length?'\n'+g.count+' pauses at this position; see GC table.':'');
+      hit.append(svgEl('title',{},title));hit.setAttribute('aria-label',title);hits.push(hit);
+    }return hits;
+  }
+  renderGcTable();
+
   function chart(id,labels,series,unit,xValues=null,stepOptions=null){
     const host=$(id);host.replaceChildren();
     const vals=series.flatMap(s=>s.values).filter(v=>v!=null&&Number.isFinite(v));
-    if(!labels.length||!vals.length){host.append(el('div','No recorded data','empty'));return;}
+    if(!labels.length||(!vals.length&&!stepOptions?.gcPauses?.length)){host.append(el('div','No recorded data','empty'));return;}
     const W=600,H=240,l=66,r=20,t=18,b=44,w=W-l-r,h=H-t-b;
-    const max=Math.max(...vals);const scale=max>0?Math.pow(10,Math.floor(Math.log10(max/4))):1;const top=max>0?Math.ceil(max/(4*scale))*4*scale:1;
+    const max=Math.max(0,...vals);const scale=max>0?Math.pow(10,Math.floor(Math.log10(max/4))):1;const top=max>0?Math.ceil(max/(4*scale))*4*scale:1;
     const bounds=stepOptions?.bounds??null;
-    const xMin=bounds?bounds[0]:xValues?xValues[0]:0;
-    const xMax=bounds?bounds.at(-1):xValues?xValues.at(-1):labels.length-1;
+    const xMin=stepOptions?.domain?.[0]??(bounds?bounds[0]:xValues?xValues[0]:0);
+    const xMax=stepOptions?.domain?.[1]??(bounds?bounds.at(-1):xValues?xValues.at(-1):labels.length-1);
     const pos=v=>xMax===xMin?l+w/2:l+w*(v-xMin)/(xMax-xMin);
     const x=i=>bounds?pos((bounds[i]+bounds[i+1])/2):pos(xValues?xValues[i]:i),y=v=>t+h-h*v/top;
     const svg=svgEl('svg',{viewBox:`0 0 ${W} ${H}`,class:'chart',role:'img','aria-label':host.closest('.panel').querySelector('.panel-title').textContent});
     for(let i=0;i<=4;i++){const v=top*i/4,yy=y(v);svg.append(svgEl('line',{x1:l,x2:W-r,y1:yy,y2:yy,class:'axis'}),svgEl('text',{x:l-9,y:yy+4,'text-anchor':'end'},Number(v.toPrecision(3)).toLocaleString('en-US',{maximumFractionDigits:8})));}
     if(bounds){for(const v of bounds){svg.append(svgEl('line',{x1:pos(v),x2:pos(v),y1:t,y2:H-b,class:'step-boundary'}));}}
+    if(stepOptions?.domain)svg.append(svgEl('text',{x:pos(xMin),y:H-b+21,'text-anchor':'middle'},'0s'));
     const tickCount=stepOptions?.timeAxis?bounds.length:labels.length;
     const indices=new Set([0,tickCount-1]);for(let i=1;i<Math.min(7,tickCount)-1;i++)indices.add(Math.round(i*(tickCount-1)/(Math.min(7,tickCount)-1)));
     for(const i of [...indices].sort((a,b)=>a-b)){
@@ -217,6 +257,7 @@
       svg.append(svgEl('text',{x:xx,y:H-b+21,'text-anchor':'middle'},label));
     }
     if(bounds)svg.append(svgEl('text',{x:l+w/2,y:H-4,'text-anchor':'middle'},stepOptions.timeAxis?'Elapsed time (configured)':'Workers'));
+    const gcHits=stepOptions?.gcPauses?gcLayer(svg,stepOptions.gcPauses,pos,l,W-r,t,H-b):[];
     for(const s of series){
       let path='',gaps='',connected=false,previous=-1;
       for(let i=0;i<s.values.length;i++){
@@ -243,7 +284,7 @@
         }
       }
     }
-    host.append(svg);
+    svg.append(...gcHits);host.append(svg);
   }
   const profileBounds=[0];
   for(const s of steps)profileBounds.push(profileBounds.at(-1)+s.stabilizationSeconds+s.measurementSeconds);
@@ -270,15 +311,19 @@
     $('timeline-context').textContent=s?'Step '+s.number+' of '+steps.length+' · '+count(s.workers)+' workers · All scenarios · time since stable window start':'No steps available';
     if(!s){summary.append(el('div','No steps available','muted'));for(const id of ['scenarios','calls','errors','fastest','slowest'])table(id,[]);chart('timeline-rps',[],[],'RPS');chart('timeline-latency',[],[],'ms');return;}
     pair(summary,'Stable window starts',date(s.startedAtUtc));pair(summary,'Configured workers',count(s.workers));pair(summary,'Stabilization duration',sec(s.stabilizationSeconds));pair(summary,'Stable measurement duration',sec(s.measurementSeconds));pair(summary,'Scenario executions excluded during stabilization',count(s.stabilizationScenarios));pair(summary,'Measured calls excluded during stabilization',count(s.stabilizationCalls));pair(summary,'Scenario completion tail',count(s.tail.count)+' · '+count(s.tail.failed)+' failed');pair(summary,'Measured call completion tail',count(s.calls.reduce((n,c)=>n+c.tail.count,0))+' · '+count(s.calls.reduce((n,c)=>n+c.tail.failed,0))+' failed');
-    const timeline=s.timeline,labels=timeline.map(p=>fmt(p.to,1)+'s'),xs=timeline.map(p=>p.to);
-    chart('timeline-rps',labels,[{name:'RPS',color:colors[0],values:timeline.map(p=>p.rps)}],'RPS',xs);
-    chart('timeline-latency',labels,[{name:'Mean',color:colors[0],values:timeline.map(p=>ms(p.meanNs))},{name:'Maximum',color:colors[2],values:timeline.map(p=>ms(p.maxNs))}],'ms',xs);
+    const index=Number($('step-picker').value)||0;
+    const startMs=(profileBounds[index]+s.stabilizationSeconds)*1000;
+    const pauses=gcInWindow(startMs,startMs+s.measurementSeconds*1000),gs=gcStats(pauses,s.measurementSeconds*1000);
+    pair(summary,'GC pauses (stable overlap)',count(gs.count));pair(summary,'GC pause time (stable overlap)',gcMs(gs.total)+' ms');pair(summary,'Longest GC pause (stable overlap)',gcMs(gs.max)+' ms');
+    const timeline=s.timeline,labels=timeline.map(p=>fmt(p.to,1)+'s'),xs=timeline.map(p=>p.to),options={domain:[0,s.measurementSeconds],gcPauses:pauses};
+    chart('timeline-rps',labels,[{name:'RPS',color:colors[0],values:timeline.map(p=>p.rps)}],'RPS',xs,options);
+    chart('timeline-latency',labels,[{name:'Mean',color:colors[0],values:timeline.map(p=>ms(p.meanNs))},{name:'Maximum',color:colors[2],values:timeline.map(p=>ms(p.maxNs))}],'ms',xs,options);
     const row=(o,isScenario)=>[o.name,...(isScenario?[count(o.weight)]:[]),count(o.stats.count),count(o.stats.failed),fmt(rate(o.stats)),fmt(o.stats.meanRps),...latCells(o.stats),...tailCells(o.tail)];
     table('scenarios',s.scenarios.map(o=>row(o,true)));table('calls',s.calls.map(o=>row(o,false)),'No measured calls');
     table('errors',s.errors.map(e=>[e.name,e.kind,e.phase,e.type,count(e.count),fmt(e.firstSeconds,3),fmt(e.lastSeconds,3)]),'No recorded errors');
     const sample=o=>[o.scenario,latency(o.durationNs),fmt(o.startedSeconds,3),o.success?'Success':'Failure'];table('fastest',s.topFast.map(sample),'No recorded samples');table('slowest',s.topSlow.map(sample),'No recorded samples');
   }
-  $('step-picker').addEventListener('change',renderStep);renderStep();
+  $('step-picker').addEventListener('change',renderStep);$('gc-toggle').addEventListener('change',renderStep);renderStep();
   const env=data.environment,dl=$('environment');if(env){for(const [k,v] of [['OS',env.os],['OS architecture',env.osArchitecture],['Runtime',env.runtime],['Process architecture',env.processArchitecture],['CPU',env.cpu],['CPU clock (MHz)',fmt(env.cpuFrequencyMHz,0)],['Logical processors',count(env.logicalProcessors)],['GC mode',env.gcMode],['RAM total',gib(env.totalRamBytes)],['RAM available',gib(env.availableRamBytes)],['Storage available',gib(env.availableDiskBytes)],['File system',env.fileSystem],['Volume type',env.volume]])pair(dl,k,v);}else pair(dl,'Environment','Not available');
   const diag=data.diagnostics,d=$('diagnostics');for(const [k,v] of [['Measurement start',date(data.startedAtUtc)],['Actual execution duration',sec(data.elapsedSeconds)],['Metrics processing',sec(data.processingSeconds)],['GC pauses',count(diag.gcCount)],['GC pause time',fmt(diag.gcDurationMs,3)+' ms'],['Storage buffer waits',count(diag.bufferWaits)],['Total wait time',fmt(diag.totalWaitMs,3)+' ms'],['Longest wait',fmt(diag.longestWaitMs,3)+' ms']])pair(d,k,v);
 })();

@@ -77,6 +77,15 @@
     @media(max-width:950px){.container{padding:26px 20px 56px}.kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.charts,.detail-grid{grid-template-columns:1fr}}
     @media(max-width:500px){.kpi-grid{gap:9px}.kpi{padding:13px}.kpi-number{font-size:23px}.topline{margin-bottom:28px}.hero{gap:12px}.chartwrap{padding:0 6px 4px}.chipbar{gap:6px}}
     @media print{body{background:#fff;color:#17212b}.container{max-width:100%;padding:10px}.panel,.kpi{break-inside:avoid;background:#fff;border-color:#d1d8df}.subtitle,.note,.muted,.kpi-note{color:#4a5868}.kpi-label,.panel-sub{color:#4a5868}.charts{grid-template-columns:1fr 1fr}th{background:#e9edf2;color:#263440}td{color:#263440;border-color:#cbd3dd}.chart text{fill:#425368!important}.topline{margin-bottom:22px}.warnpanel{background:#fff7eb;color:#61400d}.warnpanel p{color:#61400d}}
+    .gc-toggle {display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:12px;cursor:pointer;margin-right:12px}
+    .gc-toggle[hidden] {display:none}
+    .gc-toggle input {accent-color:#ff8c90}
+    .gc-band {fill:#ff8c90;opacity:.17;pointer-events:none}
+    .gc-marker {stroke:#ff8c90;stroke-width:1;stroke-dasharray:3 3;pointer-events:none}
+    .gc-hit {fill:#ff8c90;opacity:.85;cursor:help}
+    .gc-pagination {display:flex;align-items:center;gap:10px;padding:12px 16px;justify-content:flex-end;color:var(--muted);font-size:12px}
+    .gc-pagination button {font:inherit;color:var(--fg);background:var(--panel2,#182634);border:1px solid var(--stroke);border-radius:5px;padding:5px 10px;cursor:pointer}
+    .gc-pagination button:disabled {opacity:.4;cursor:default}
   </style>
 </head>
 <body>
@@ -93,7 +102,7 @@
     <div class="kpi-grid" id="kpis"></div>
     <section id="warningsection" hidden><div class="headline"><h2>Warnings</h2></div><div class="warnpanel" id="warnings"></div></section>
     <section>
-      <div class="headline"><div><h2>Performance over time</h2><span class="note" id="chart-context"></span></div><div><label class="note" for="scenario-picker">View &nbsp;</label><select id="scenario-picker"><option value="-1">All scenarios</option></select></div></div>
+      <div class="headline"><div><h2>Performance over time</h2><span class="note" id="chart-context"></span></div><div><label class="gc-toggle" id="gc-toggle-label" hidden><input type="checkbox" id="gc-toggle" checked> Show GC pauses</label><label class="note" for="scenario-picker">View &nbsp;</label><select id="scenario-picker"><option value="-1">All scenarios</option></select></div></div>
       <div class="charts">
         <div class="panel"><div class="panel-head"><div><div class="panel-title">Throughput</div><div class="panel-sub">Completed operations / second</div></div></div><div class="chartwrap"><svg id="throughput-chart" class="chart" role="img" aria-label="Throughput over time" viewBox="0 0 600 285"></svg><div class="tooltip" id="throughput-tip"></div></div><div class="legend"><span><i style="background:var(--aqua)"></i>RPS</span></div></div>
         <div class="panel"><div class="panel-head"><div><div class="panel-title">Latency</div><div class="panel-sub" id="latency-unit">Mean and max per second</div></div></div><div class="chartwrap"><svg id="latency-chart" class="chart" role="img" aria-label="Latency over time" viewBox="0 0 600 285"></svg><div class="tooltip" id="latency-tip"></div></div><div class="legend"><span><i style="background:var(--blue)"></i>Mean</span><span><i style="background:var(--violet)"></i>Max</span><span><i style="height:0;border-top:2px dashed var(--muted)"></i>No data between points</span></div></div>
@@ -106,6 +115,7 @@
     <section><div class="headline"><h2>Extreme measurements</h2><span class="note">Includes failed operations</span></div><div class="detail-grid"><div class="panel"><div class="panel-head"><h3 style="margin:0">5 fastest</h3></div><div class="tablebox"><table id="fastest"><thead><tr><th>Scenario</th><th>Latency</th><th>At</th><th>Result</th></tr></thead><tbody></tbody></table></div></div><div class="panel"><div class="panel-head"><h3 style="margin:0">5 slowest</h3></div><div class="tablebox"><table id="slowest"><thead><tr><th>Scenario</th><th>Latency</th><th>At</th><th>Result</th></tr></thead><tbody></tbody></table></div></div></div></section>
     <section><div class="headline"><h2>Test details</h2><span class="note">Captured on the load generator</span></div><div class="detail-grid"><div class="panel detail"><h3>Run configuration</h3><dl class="keyvals" id="run-details"></dl></div><div class="panel detail"><h3>Environment</h3><dl class="keyvals" id="env-details"></dl></div></div></section>
     <section id="diagnostics-section" hidden><div class="headline"><h2>Generator diagnostics</h2></div><div class="panel detail"><dl class="keyvals" id="diagnostics"></dl></div></section>
+    <section id="gc-section" hidden><div class="headline"><h2>GC pauses</h2><span class="note">Load generator only · offsets from measurement start · clipped to measurement window</span></div><div class="panel detail"><dl class="keyvals" id="gc-summary"></dl></div><div class="panel tablebox" style="margin-top:12px"><table id="gc-table"><thead><tr><th>Pause</th><th>Start (s)</th><th>End (s)</th><th>Duration (ms)</th></tr></thead><tbody></tbody></table><div class="gc-pagination"><span id="gc-page"></span><button id="gc-prev" type="button">Previous</button><button id="gc-next" type="button">Next</button></div></div></section>
     <section><div class="headline"><h2>How to read this report</h2></div><div class="panel detail mini">All counts, RPS and percentiles refer to the configured measurement window unless labeled as completion tail. Overall statistics include scenarios only; measured calls may overlap or be nested and are not added to scenario totals. Completion tail counts and failures are excluded from normal statistics. Average RPS is divided by the configured duration, including quiet seconds. Failed operations count toward latency and throughput. The throughput chart uses per-second completion counts. The latency chart displays per-second <strong>mean</strong> and <strong>maximum</strong>, not per-second P95/P99. Dots mark recorded intervals; dashed connectors bridge intervals with no completed operations and do not represent measured values. Longer test timelines are grouped to at most 300 points; latency means are weighted by completed operation count. <span id="tail-description"></span></div></section>
     <footer class="foot"><span>LoadTest Factory · self-contained report · no network dependencies</span><span>Generated from LoadTestResult</span></footer>
   </main>
@@ -180,18 +190,48 @@
       if ((data.errors||[]).length){$('errors-section').hidden=false;populateTable('errors-table',data.errors,[e=>e.name,e=>e.kind,e=>e.phase,e=>e.type,e=>nfmt(e.count),e=>sec(e.firstSeconds),e=>sec(e.lastSeconds)],'No errors');}
       const run=$('run-details');pair(run,'Measurement started',new Date(data.startedAtUtc).toLocaleString());pair(run,'Workers',nfmt(data.workers));pair(run,'Scenarios',nfmt(data.scenarios.length));pair(run,'Measured calls',nfmt(calls.length));pair(run,'Warmup',sec(data.warmupSeconds));pair(run,'Measurement',sec(data.durationSeconds));pair(run,'Total elapsed',sec(data.elapsedSeconds));pair(run,'Metrics processing',sec(data.processingSeconds));
       const env=data.environment||{}, details=$('env-details');if(env.os)pair(details,'Operating system',env.os+' ('+(env.osArchitecture||'')+')');if(env.runtime)pair(details,'.NET runtime',env.runtime);if(env.cpu)pair(details,'CPU',env.cpu);if(env.logicalProcessors)pair(details,'Logical CPUs',nfmt(env.logicalProcessors));if(env.gcMode)pair(details,'GC mode',env.gcMode);if(env.availableRamBytes!=null)pair(details,'Available RAM at start',bytes(env.availableRamBytes));if(env.totalRamBytes!=null)pair(details,'Total RAM',bytes(env.totalRamBytes));if(env.availableDiskBytes!=null)pair(details,'Available storage at start',bytes(env.availableDiskBytes));if(env.fileSystem)pair(details,'File system',env.fileSystem);
-      const dg=data.diagnostics||{};if(dg.gcCount||dg.gcDurationMs||dg.bufferWaits||dg.totalWaitMs||dg.longestWaitMs){$('diagnostics-section').hidden=false;const dl=$('diagnostics');if(dg.gcCount)pair(dl,'GC pauses',nfmt(dg.gcCount));if(dg.gcDurationMs)pair(dl,'GC pause time',nfmt(dg.gcDurationMs)+' ms');if(dg.bufferWaits)pair(dl,'Storage buffer waits',nfmt(dg.bufferWaits));if(dg.totalWaitMs)pair(dl,'Total wait time',nf2.format(dg.totalWaitMs)+' ms');if(dg.longestWaitMs)pair(dl,'Longest wait',nf2.format(dg.longestWaitMs)+' ms');}
+      const dg=data.diagnostics||{};if(dg.gcCount||dg.gcDurationMs||dg.bufferWaits||dg.totalWaitMs||dg.longestWaitMs){$('diagnostics-section').hidden=false;const dl=$('diagnostics');if(dg.gcCount)pair(dl,'GC pauses',nfmt(dg.gcCount));if(dg.gcDurationMs)pair(dl,'GC pause time',Number(dg.gcDurationMs).toFixed(3)+' ms');if(dg.bufferWaits)pair(dl,'Storage buffer waits',nfmt(dg.bufferWaits));if(dg.totalWaitMs)pair(dl,'Total wait time',nf2.format(dg.totalWaitMs)+' ms');if(dg.longestWaitMs)pair(dl,'Longest wait',nf2.format(dg.longestWaitMs)+' ms');}
       $('tail-description').textContent=data.excludedCompletions ? 'Excluded '+nfmt(data.excludedCompletions)+' operation(s) completed after the measurement window ended.' : '';
 
       const NS='http://www.w3.org/2000/svg';
       function svgEl(tag,attrs,text){const elem=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs||{}))elem.setAttribute(k,String(v));if(text!==undefined)elem.textContent=text;return elem;}
+
+      const gcPauses=(data.gcPauses||[]).filter(p=>Number.isFinite(p.startMs)&&Number.isFinite(p.endMs)&&p.endMs>=p.startMs).sort((a,b)=>a.startMs-b.startMs);
+      const gcSeconds=v=>(v/1000).toFixed(6), gcMs=v=>v>0&&v<.001?'< 0.001':v.toFixed(3);
+      function gcStats(pauses,windowMs){let total=0,max=0;for(const p of pauses){const d=Math.max(0,p.endMs-p.startMs);total+=d;max=Math.max(max,d);}return {count:pauses.length,total,max,mean:pauses.length?total/pauses.length:0,percent:windowMs>0?total/windowMs*100:0};}
+      function gcInWindow(startMs,endMs){return gcPauses.filter(p=>p.startMs<endMs&&p.endMs>startMs).map(p=>({startMs:Math.max(p.startMs,startMs)-startMs,endMs:Math.min(p.endMs,endMs)-startMs}));}
+      function renderGcTable(){
+        $('gc-section').hidden=!gcPauses.length;$('gc-toggle-label').hidden=!gcPauses.length;
+        if(!gcPauses.length)return;
+        const st=gcStats(gcPauses,data.durationSeconds*1000),summary=$('gc-summary');
+        for(const [key,value] of [['Recorded pauses',String(st.count)],['Total pause time',gcMs(st.total)+' ms'],['Mean pause',gcMs(st.mean)+' ms'],['Longest pause',gcMs(st.max)+' ms'],['Pause time / measurement',st.percent.toFixed(3)+'%']])pair(summary,key,value);
+        let page=0;const pageSize=100,body=$('gc-table').querySelector('tbody');
+        function render(){const start=page*pageSize,end=Math.min(start+pageSize,gcPauses.length);body.replaceChildren();for(let i=start;i<end;i++){const p=gcPauses[i],tr=document.createElement('tr');for(const val of [i+1,gcSeconds(p.startMs),gcSeconds(p.endMs),gcMs(Math.max(0,p.endMs-p.startMs))]){const td=document.createElement('td');td.textContent=String(val);tr.append(td);}body.append(tr);}$('gc-page').textContent=(start+1)+'–'+end+' of '+gcPauses.length;$('gc-prev').disabled=page===0;$('gc-next').disabled=end===gcPauses.length;}
+        $('gc-prev').addEventListener('click',()=>{page--;render();});$('gc-next').addEventListener('click',()=>{page++;render();});render();
+      }
+      // Use the chart's actual time axis. Dense events at the same display pixel
+      // share a marker; individual timestamps remain in the paginated table.
+      function gcLayer(svg,pauses,pos,left,right,top,bottom){
+        const hits=[];if(!$('gc-toggle').checked)return hits;
+        const groups=new Map();for(const p of pauses){const x=Math.max(left,Math.min(right,pos(p.startMs/1000))),end=Math.max(x,Math.min(right,pos(p.endMs/1000))),key=Math.round(x);let g=groups.get(key);if(!g){g={x,end,count:0,details:[]};groups.set(key,g);}g.x=Math.min(g.x,x);g.end=Math.max(g.end,end);g.count++;if(g.details.length<5)g.details.push(p);}
+        for(const g of groups.values()){
+          const x=g.x,end=g.end;
+          svg.append(svgEl('rect',{x,y:top,width:Math.max(1,end-x),height:bottom-top,class:'gc-band'}),svgEl('line',{x1:x,x2:x,y1:top,y2:bottom,class:'gc-marker'}));
+          const hit=svgEl('rect',{x:Math.max(left,Math.min(right-7,x-3)),y:top,width:7,height:9,class:'gc-hit',tabindex:0});
+          const title=g.details.map(p=>'GC pause: '+gcSeconds(p.startMs)+'–'+gcSeconds(p.endMs)+' s · '+gcMs(p.endMs-p.startMs)+' ms').join('\n')+(g.count>g.details.length?'\n'+g.count+' pauses at this position; see GC table.':'');
+          hit.append(svgEl('title',{},title));hit.setAttribute('aria-label',title);hits.push(hit);
+        }return hits;
+      }
+      renderGcTable();
+
       function draw(id,tipId,items,series,unitLabel,fmtValue){const svg=$(id),tip=$(tipId);svg.replaceChildren();tip.style.display='none';const W=600,H=285,L=58,R=15,T=21,B=38,w=W-L-R,h=H-T-B;
         if(!items.length){svg.append(svgEl('text',{x:W/2,y:H/2,'text-anchor':'middle',fill:'#97a9bd','font-size':14},'No per-second data available'));tip.style.display='none';return;}
         const maxima=items.flatMap(item=>series.map(s=>item[s.key])).filter(x=>x!=null&&Number.isFinite(x));let max=Math.max(0,...maxima);if(max===0)max=1;max*=1.12;
-        const X=i=>L+(items.length===1?.5:i/(items.length-1))*w;const Y=v=>T+h-Math.max(0,num(v))/max*h;
+        const duration=Math.max(1,data.durationSeconds||items.at(-1).to);const pos=v=>L+Math.max(0,Math.min(duration,v))/duration*w;const X=i=>pos(items[i].to);const Y=v=>T+h-Math.max(0,num(v))/max*h;
         for(let j=0;j<=4;j++){const y=T+j*h/4;svg.append(svgEl('line',{x1:L,y1:y,x2:L+w,y2:y,stroke:'#2b3b4f','stroke-width':1,'stroke-dasharray':'3 5'}));svg.append(svgEl('text',{x:L-12,y:y+4,'text-anchor':'end',fill:'#849ab2','font-size':11},fmtValue(max*(4-j)/4)));}
         svg.append(svgEl('line',{x1:L,y1:T+h,x2:L+w,y2:T+h,stroke:'#3c5269'}));
-        for(let j=0;j<=4;j++){const i=Math.round(j*(items.length-1)/4);svg.append(svgEl('text',{x:X(i),y:H-13,'text-anchor':'middle',fill:'#849ab2','font-size':11},String(items[i].to)+'s'));}
+        for(let j=0;j<=4;j++){const time=duration*j/4;svg.append(svgEl('text',{x:pos(time),y:H-13,'text-anchor':'middle',fill:'#849ab2','font-size':11},String(Number(time.toFixed(2)))+'s'));}
+        const gcHits=gcLayer(svg,gcInWindow(0,duration*1000),pos,L,L+w,T,T+h);
         series.forEach(s=>{
           const latency=id==='latency-chart';
           let d='',gaps='',previous=-1;
@@ -212,11 +252,12 @@
         });
         const marker=svgEl('line',{y1:T,y2:T+h,stroke:'#a8b9c9','stroke-dasharray':'3 4',opacity:'0'});svg.append(marker);
         const overlay=svgEl('rect',{x:L,y:T,width:w,height:h,fill:'transparent','pointer-events':'all'});svg.append(overlay);
-        overlay.addEventListener('pointermove',e=>{const pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const ctm=svg.getScreenCTM();if(!ctm)return;const pos=pt.matrixTransform(ctm.inverse());const fraction=Math.max(0,Math.min(1,(pos.x-L)/w));const index=Math.round(fraction*(items.length-1));const item=items[index];marker.setAttribute('x1',X(index));marker.setAttribute('x2',X(index));marker.setAttribute('opacity','1');tip.textContent='Second '+item.from+(item.to>item.from?'–'+item.to:'')+'\n'+series.map(s=>s.name+': '+(item[s.key]==null?'n/a':fmtValue(item[s.key])+' '+unitLabel)).join('\n');tip.style.display='block';tip.style.left=Math.min(svg.parentElement.clientWidth-175,Math.max(10,e.offsetX+14))+'px';tip.style.top=Math.max(6,e.offsetY-55)+'px';});overlay.addEventListener('pointerleave',()=>{marker.setAttribute('opacity','0');tip.style.display='none';});
+        overlay.addEventListener('pointermove',e=>{const pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const ctm=svg.getScreenCTM();if(!ctm)return;const pos=pt.matrixTransform(ctm.inverse());const fraction=Math.max(0,Math.min(1,(pos.x-L)/w));const time=fraction*duration;const found=items.findIndex(item=>time<item.to);const index=found<0?items.length-1:found;const item=items[index];marker.setAttribute('x1',X(index));marker.setAttribute('x2',X(index));marker.setAttribute('opacity','1');tip.textContent='Second '+item.from+(item.to>item.from?'–'+item.to:'')+'\n'+series.map(s=>s.name+': '+(item[s.key]==null?'n/a':fmtValue(item[s.key])+' '+unitLabel)).join('\n');tip.style.display='block';tip.style.left=Math.min(svg.parentElement.clientWidth-175,Math.max(10,e.offsetX+14))+'px';tip.style.top=Math.max(6,e.offsetY-55)+'px';});overlay.addEventListener('pointerleave',()=>{marker.setAttribute('opacity','0');tip.style.display='none';});
+        svg.append(...gcHits);
       }
       function renderCharts(){const isCall=selected.startsWith('c:'), item=selected==='-1'?null:(isCall?calls:data.scenarios)[Number(selected.slice(2))];const timeline=item?item.timeline:data.timeline;$('chart-context').textContent=item?(isCall?'Measured call: ':'Scenario: ')+item.name:'All scenarios';draw('throughput-chart','throughput-tip',timeline,[{key:'rps',name:'RPS',color:'#54d7d3'}],'RPS',v=>small(v));
         const maxNs=Math.max(0,...timeline.map(t=>Math.max(num(t.meanNs),num(t.maxNs))));const factor=maxNs>=1e6?1e6:maxNs>=1000?1000:1;const unit=factor===1e6?'ms':factor===1000?'µs':'ns';const transformed=timeline.map(t=>({...t,meanConverted:t.meanNs==null?null:t.meanNs/factor,maxConverted:t.maxNs==null?null:t.maxNs/factor}));$('latency-unit').textContent='Mean and max per second · '+unit;draw('latency-chart','latency-tip',transformed,[{key:'meanConverted',name:'Mean',color:'#7aa8ff'},{key:'maxConverted',name:'Max',color:'#ba9cff'}],unit,v=>nf2.format(v));}
-      renderTables();renderCharts();
+      $('gc-toggle').addEventListener('change',renderCharts);renderTables();renderCharts();
     })();
   </script>
 </body>
