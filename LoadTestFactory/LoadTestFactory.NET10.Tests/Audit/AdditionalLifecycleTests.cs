@@ -50,13 +50,13 @@ public class AdditionalLifecycleTests
     public void Memory_diagnostics_warn_at_allocation_boundary(long available, long required, string code)
     {
         var warnings = TestEnvironmentCollector.GetStartupWarnings(new TestEnvironment
-        { AvailablePhysicalMemoryBytes = available }, required);
+        { IsServerGC = true, AvailablePhysicalMemoryBytes = available }, required);
         Assert.Equal(code, Assert.Single(warnings).Code);
     }
 
     [Fact]
     public void Unknown_environment_capacity_is_not_reported_as_exhausted()
     {
-        Assert.Empty(TestEnvironmentCollector.GetStartupWarnings(new TestEnvironment(), 1000));
+        Assert.Empty(TestEnvironmentCollector.GetStartupWarnings(new TestEnvironment { IsServerGC = true }, 1000));
     }
 }

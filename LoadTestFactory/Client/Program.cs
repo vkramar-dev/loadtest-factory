@@ -29,9 +29,26 @@ TestScenario<int>[] tests = new TestScenario<int>[]
     CreateScenario3("test-0011", 2)
 };
 
-//LoadTestResult result = await LoadTestRunner.RunAsync(Enumerable.Range(0, 1_000_000).ToArray(), 60, 200, tests);
-SteppedLoadTestResult result = await LoadTestRunner.RunSteppedLoadAsync(
-    Enumerable.Range(0, 1_000_000).ToArray(), 60, 200, 10, tests);
+TimeSpan gcPauseStart = GC.GetTotalPauseDuration();
+
+int gen0Start = GC.CollectionCount(0);
+int gen1Start = GC.CollectionCount(1);
+int gen2Start = GC.CollectionCount(2);
+
+LoadTestResult result = await LoadTestRunner.RunAsync(
+    Enumerable.Range(0, 1000).ToArray(), 30, 100, tests);
+
+//SteppedLoadTestResult result = await LoadTestRunner.RunSteppedLoadAsync(
+//    Enumerable.Range(0, 1_000_000).ToArray(), 60, 200, 10, tests);
+
+TimeSpan gcPauseDuration =
+    GC.GetTotalPauseDuration() - gcPauseStart;
+
+Console.WriteLine($"CLR GC pause time: {gcPauseDuration.TotalSeconds:F3} s");
+
+Console.WriteLine($"Gen 0 collections: {GC.CollectionCount(0) - gen0Start}");
+Console.WriteLine($"Gen 1 collections: {GC.CollectionCount(1) - gen1Start}");
+Console.WriteLine($"Gen 2 collections: {GC.CollectionCount(2) - gen2Start}");
 
 //TestScenario<int>[] tests2 =
 //[

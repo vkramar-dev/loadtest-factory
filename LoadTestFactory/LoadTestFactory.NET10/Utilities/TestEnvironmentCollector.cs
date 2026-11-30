@@ -68,6 +68,16 @@ internal static class TestEnvironmentCollector
     {
         List<LoadTestWarning> warnings = new();
 
+        if (!environment.IsServerGC)
+        {
+            warnings.Add(new LoadTestWarning("WORKSTATION_GC",
+                "Workstation GC is active. GC pauses may affect load generation and latency measurements." + Environment.NewLine +
+                "Consider enabling Server GC in the hosting application's .csproj:" + Environment.NewLine +
+                "  <PropertyGroup>" + Environment.NewLine +
+                "    <ServerGarbageCollection>true</ServerGarbageCollection>" + Environment.NewLine +
+                "  </PropertyGroup>"));
+        }
+
         if (environment.AvailablePhysicalMemoryBytes is long available)
         {
             if (requiredBufferBytes >= available)
