@@ -29,7 +29,7 @@ public static class MeasuredCall
         {
             long elapsed = Stopwatch.GetTimestamp() - start;
             Measurement error = new(callId, start, elapsed);
-            collector.AddMeasurementWithError(ref error, ex.GetType().Name);
+            collector.AddMeasurementWithError(ref error, ex.GetType().FullName ?? ex.GetType().Name);
 
             throw;
         }
@@ -62,7 +62,7 @@ public static class MeasuredCall
         {
             long elapsed = Stopwatch.GetTimestamp() - start;
             Measurement error = new(callId, start, elapsed);
-            collector.AddMeasurementWithError(ref error, ex.GetType().Name);
+            collector.AddMeasurementWithError(ref error, ex.GetType().FullName ?? ex.GetType().Name);
 
             throw;
         }
