@@ -93,7 +93,6 @@ public static class LoadTestRunner
             // end is stored in CompletionTail, not the normal statistics.
             await ctx.ProgressMonitor.CompleteAsync();
 
-            GCPause[] pauses = ctx.GetGCPauses();
             ctx.ProgressMonitor = null; // CompleteAsync already disposed its timer.
 
             ctx.AddWarningsIfExists();
@@ -207,14 +206,13 @@ public static class LoadTestRunner
             // end is stored in CompletionTail, not the normal statistics.
             await ctx.ProgressMonitor.CompleteAsync();
 
-            GCPause[] pauses = ctx.GetGCPauses();
             ctx.ProgressMonitor = null; // CompleteAsync already disposed its timer.
 
             ctx.AddWarningsIfExists();
 
             await ctx.CompleteCollectors();
 
-            SteppedLoadTestResult result = await ctx.CompileSteppedLoadTestResult(stepAmount, pauses);
+            SteppedLoadTestResult result = await ctx.CompileSteppedLoadTestResult(stepAmount);
             ctx.WriteResultIntoConsole(result);
             ctx.SaveReportResult(result);
             return result;

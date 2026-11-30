@@ -392,7 +392,7 @@ internal sealed class LoadTestContext<T>
         return Result;
     }
 
-    internal async Task<SteppedLoadTestResult> CompileSteppedLoadTestResult(int stepAmount, GCPause[] pauses)
+    internal async Task<SteppedLoadTestResult> CompileSteppedLoadTestResult(int stepAmount)
     {
         long metricsStartedAt = Stopwatch.GetTimestamp();
         ConsoleStageProgress progress = TryStartStage(IsConsoleOutput, "Processing");
@@ -411,6 +411,10 @@ internal sealed class LoadTestContext<T>
             if (progress != null)
                 await TryFinishStageAsync(progress);
         }
+
+        // Like Constant Load, take the snapshot after processing so delayed
+        // runtime events have more time to arrive. GetGCPauses clips to measurement.
+        GCPause[] pauses = GetGCPauses();
 
         return new SteppedLoadTestResult
         {

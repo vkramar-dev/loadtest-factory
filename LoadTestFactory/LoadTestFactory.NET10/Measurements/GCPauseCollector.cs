@@ -48,10 +48,13 @@ public sealed class GCPauseCollector : EventListener
         {
             case 9: // GCSuspendEEBegin_V1
                 {
-                    if (e.Payload?.Count < 2)
+                    // The runtime event contains Reason, Count and ClrInstanceID.
+                    // Resolve Reason by name instead of relying on the payload order.
+                    int reasonIndex = e.PayloadNames?.IndexOf("Reason") ?? -1;
+                    if (e.Payload == null || reasonIndex < 0 || reasonIndex >= e.Payload.Count)
                         return;
 
-                    int reason = Convert.ToInt32(e.Payload[1]);
+                    int reason = Convert.ToInt32(e.Payload[reasonIndex]);
 
                     lock (_sync)
                     {
