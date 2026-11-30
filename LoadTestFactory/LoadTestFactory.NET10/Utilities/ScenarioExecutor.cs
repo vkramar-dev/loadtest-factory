@@ -35,7 +35,7 @@ internal static class ScenarioExecutor
         if (error == null)
             collector.AddMeasurement(ref newMeasurement);
         else
-            collector.AddMeasurementWithError(ref newMeasurement, error.GetType().Name);
+            collector.AddMeasurementWithError(ref newMeasurement, error.GetType().FullName ?? error.GetType().Name);
 
         // Count finished user executions only, not internal Performance Blocking samples.
         collector.RecordScenarioCompletion(error != null, completionTimestamp < measurementEndTimestamp);

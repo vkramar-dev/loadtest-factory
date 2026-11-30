@@ -159,8 +159,11 @@ public class MeasurementAccuracyTests
             Assert.Equal(success + failA + failB, accounted);
             Assert.Equal(success, succeeded);
             Assert.Equal(failA + failB, failed);
-            Assert.Equal(failA + failB, Count(result, nameof(LtfProbeA.SharedNameException)));
-            Assert.Equal(nameof(LtfProbeA.SharedNameException), Assert.Single(types));
+            // Different CLR types must remain distinguishable even when names coincide.
+            Assert.Equal(failA, Count(result, typeof(LtfProbeA.SharedNameException).FullName));
+            Assert.Equal(failB, Count(result, typeof(LtfProbeB.SharedNameException).FullName));
+            Assert.Equal(new[] { typeof(LtfProbeA.SharedNameException).FullName,
+                typeof(LtfProbeB.SharedNameException).FullName }, types);
         }
         finally { directory.Delete(true); }
     }

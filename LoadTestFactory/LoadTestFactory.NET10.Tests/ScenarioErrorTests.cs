@@ -25,7 +25,7 @@ public class ScenarioErrorTests
         Assert.Equal(1L, result.Overall.SuccessCount);
         Assert.Equal(1L, result.Overall.FailedCount);
         Assert.Equal(50d, result.Overall.FailureRate);
-        Assert.Equal(nameof(ApplicationException), Assert.Single(result.Overall.Errors).ExceptionType);
+        Assert.Equal(typeof(ApplicationException).FullName, Assert.Single(result.Overall.Errors).ExceptionType);
         Assert.Equal(1L, Assert.Single(result.Scenarios, s => s.Name == successful.Name).Statistics.SuccessCount);
         Assert.Equal(1L, Assert.Single(result.Scenarios, s => s.Name == failing.Name).Statistics.FailedCount);
     }

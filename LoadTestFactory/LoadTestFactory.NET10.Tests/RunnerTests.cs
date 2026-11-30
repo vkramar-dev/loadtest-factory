@@ -37,7 +37,7 @@ public class RunnerTests
             // The nested call and its parent may finish on opposite sides of the deadline.
             var errors = outer.Statistics.Errors.Concat(outer.CompletionTail.Errors).ToArray();
             Assert.NotEmpty(errors);
-            Assert.All(errors, e => Assert.Equal(nameof(ApplicationException), e.ExceptionType));
+            Assert.All(errors, e => Assert.Equal(typeof(ApplicationException).FullName, e.ExceptionType));
             Assert.Equal((long)calls, errors.Sum(e => e.Count));
             Assert.Equal((long)calls, inner.Statistics.TotalCount + inner.CompletionTail.TotalCount);
             Assert.Equal((long)calls, inner.Statistics.FailedCount + inner.CompletionTail.FailedCount);

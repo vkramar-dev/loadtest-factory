@@ -4,12 +4,21 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <IsTestProject>true</IsTestProject>
     <IsPackable>false</IsPackable>
+    <Configurations>Debug;Release;Audit</Configurations>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" PrivateAssets="all" />
-    <ProjectReference Include="../LoadTestFactory.NET10/LoadTestFactory.NET10.csproj" />
+    <ProjectReference Include="../LoadTestFactory.NET10/LoadTestFactory.NET10.csproj">
+      <AdditionalProperties Condition="'$(Configuration)' == 'Audit'">Configuration=Release</AdditionalProperties>
+    </ProjectReference>
+  </ItemGroup>
+
+  <!-- Keep audit sources visible in Solution Explorer in every configuration. -->
+  <ItemGroup Condition="'$(Configuration)' != 'Audit'">
+    <Compile Remove="Audit/**/*.cs" />
+    <None Include="Audit/**/*.cs" />
   </ItemGroup>
 </Project>
