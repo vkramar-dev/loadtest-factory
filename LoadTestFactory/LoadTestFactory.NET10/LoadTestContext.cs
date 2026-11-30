@@ -3,7 +3,6 @@ using LoadTestFactory.Notifications;
 using LoadTestFactory.Reports;
 using System.Collections.Concurrent;
 using System.Data;
-using System.Runtime.CompilerServices;
 
 namespace LoadTestFactory;
 
@@ -14,8 +13,6 @@ internal static class GlobalState
     internal readonly static ConcurrentDictionary<string, int> IdResolver = new();
 
     internal static string PathToFolder { get; private set; }
-
-    internal static volatile int CurrentWorkerAmount = 0;
 
     private static int IdCounter;
 
@@ -28,38 +25,6 @@ internal static class GlobalState
                 "Another load test is already running.");
     }
 
-    //internal static void AddWorker()
-    //{
-    //    Interlocked.Increment(ref CurrentWorkerAmount);
-    //}
-
-    //internal static void ReduceWorker()
-    //{
-    //    Interlocked.Decrement(ref CurrentWorkerAmount);
-    //}
-
-    //internal static int GetBufferCapacity()
-    //{
-    //    int workers = CurrentWorkerAmount;
-
-    //    if (workers < 100)
-    //        return 1_000_000;
-
-    //    if (workers < 500)
-    //        return 500_000;
-
-    //    if (workers < 1_000)
-    //        return 250_000;
-
-    //    if (workers < 5_000)
-    //        return 100_000;
-
-    //    if (workers < 10_000)
-    //        return 50_000;
-
-    //    return 10_000;
-    //}
-
     internal static void SetPathToFolder(string pathToFolder)
     {
         PathToFolder = pathToFolder;
@@ -69,7 +34,6 @@ internal static class GlobalState
 
     internal static void ReleaseState()
     {
-        CurrentWorkerAmount = 0;
         PathToFolder = null;
         IdResolver.Clear();
 
@@ -170,10 +134,10 @@ internal sealed class LoadTestContext<T>
 
         ArgumentNullException.ThrowIfNull(parallelContexts);
         ArgumentOutOfRangeException.ThrowIfLessThan(parallelContexts.Length, 1, nameof(parallelContexts));
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(parallelContexts.Length, 1_000_000, nameof(parallelContexts));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(parallelContexts.Length, 3_000_000, nameof(parallelContexts));
 
         ArgumentOutOfRangeException.ThrowIfNegative(warmupInSeconds);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(warmupInSeconds, MaxDurationInSeconds);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(warmupInSeconds, 60 * 60); // 1 hour
 
         ArgumentOutOfRangeException.ThrowIfLessThan(durationInSeconds, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(durationInSeconds, MaxDurationInSeconds);
@@ -197,6 +161,8 @@ internal sealed class LoadTestContext<T>
             for (int j = scenarios.Length - 1; j > i; --j)
                 if (scenarios[i].Name == scenarios[j].Name)
                     throw new DuplicateNameException($"Duplicated scenario: {scenarios[j].Name}");
+
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(scenarios.Length, 100, nameof(scenarios.Length));
 
         if (workingDirectory != null)
         {
