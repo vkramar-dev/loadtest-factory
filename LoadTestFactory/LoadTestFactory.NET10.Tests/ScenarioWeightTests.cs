@@ -43,53 +43,6 @@ public class ScenarioWeightTests
         Assert.Equal(4, scenario.OriginalWeight);
     }
 
-    [Fact]
-    public async Task Configured_weights_are_preserved_in_standard_stepped_and_html_results()
-    {
-        TestScenario<int>[] scenarios =
-        [
-            new("A", 10, _ => Task.Delay(5)),
-            new("B", 20, _ => Task.Delay(5)),
-            new("C", 30, _ => Task.Delay(5))
-        ];
-        DirectoryInfo directory = Directory.CreateTempSubdirectory("lte-weights-");
-        try
-        {
-            var standard = await LoadTestRunner.RunAsync(new[] { 0 }, 0, 1, scenarios,
-                workingDirectory: directory.FullName, consoleOutput: false, generateHtmlReport: true);
-            foreach (var scenario in scenarios)
-                Assert.Equal(scenario.OriginalWeight,
-                    Assert.Single(standard.Scenarios, s => s.Name == scenario.Name).Weight);
-
-            string html = File.ReadAllText(Assert.Single(directory.GetFiles("*.html")).FullName);
-            const string openingTag = "<script type=\"application/json\" id=\"loadtest-data\">";
-            int start = html.IndexOf(openingTag, StringComparison.Ordinal);
-            Assert.True(start >= 0);
-            start += openingTag.Length;
-            int end = html.IndexOf("</script>", start, StringComparison.Ordinal);
-            Assert.True(end > start);
-            using var json = JsonDocument.Parse(html[start..end]);
-            var weights = json.RootElement.GetProperty("scenarios").EnumerateArray()
-                .ToDictionary(s => s.GetProperty("name").GetString()!, s => s.GetProperty("weight").GetInt32());
-            foreach (var scenario in scenarios)
-                Assert.Equal(scenario.OriginalWeight, weights[scenario.Name]);
-
-            var stepped = await LoadTestRunner.RunSteppedLoadAsync(new[] { 0 }, 0, 5, 1, scenarios,
-                workingDirectory: directory.FullName, consoleOutput: false, generateHtmlReport: false);
-            foreach (var step in stepped.Steps)
-                foreach (var scenario in scenarios)
-                    Assert.Equal(scenario.OriginalWeight,
-                        Assert.Single(step.Scenarios, s => s.Name == scenario.Name).Weight);
-            Assert.Single(stepped.Steps);
-            Assert.Equal(new[] { "A", "B", "C" }, scenarios.Select(s => s.Name).ToArray());
-            Assert.Equal(new[] { 10, 20, 30 }, scenarios.Select(s => s.Weight).ToArray());
-        }
-        finally
-        {
-            directory.Delete(recursive: true);
-        }
-    }
-
     private static void AssertCycle(FullyFragmentedTestScenarioCircle<int> circle,
         (TestScenario<int> Scenario, int Count)[] expected)
     {

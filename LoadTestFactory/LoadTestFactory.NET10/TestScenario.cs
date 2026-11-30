@@ -10,19 +10,21 @@ public sealed class TestScenario<T>
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual<int>(weight, 0, nameof(weight));
         ArgumentOutOfRangeException.ThrowIfGreaterThan<int>(weight, 100, nameof(weight));
 
+        ArgumentNullException.ThrowIfNull(methodHandler);
+
         Name = name;
         OriginalWeight = weight;
         MethodHandler = methodHandler;
         Id = GlobalState.NextId();
     }
 
-    public int Id { get; init; }
+    public int Id { get; }
 
-    public string Name { get; init; }
+    public string Name { get; }
 
     public readonly int OriginalWeight;
 
     public int Weight => OriginalWeight;
 
-    public TestHandler<T> MethodHandler { get; init; }
+    public TestHandler<T> MethodHandler { get; }
 }

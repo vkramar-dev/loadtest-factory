@@ -148,10 +148,10 @@ unsafe internal sealed class MetricsCollector : IDisposable
         if (!withinMeasurementWindow)
             return;
 
-        Volatile.Write(ref _completedExecutions, _completedExecutions + 1);
+        Interlocked.Increment(ref _completedExecutions);
 
         if (failed)
-            Volatile.Write(ref _failedExecutions, _failedExecutions + 1);
+            Interlocked.Increment(ref _failedExecutions);
     }
 
     public long GetCompletedExecutions() => Volatile.Read(ref _completedExecutions);

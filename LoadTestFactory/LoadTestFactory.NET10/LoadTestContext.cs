@@ -144,11 +144,13 @@ internal sealed class LoadTestContext<T>
 
         if (stepAmount.HasValue)
         {
-            ArgumentOutOfRangeException.ThrowIfLessThan(stepAmount.Value, 1, nameof(stepAmount));
+            ArgumentOutOfRangeException.ThrowIfLessThan(stepAmount.Value, 2, nameof(stepAmount));
             ArgumentOutOfRangeException.ThrowIfGreaterThan(stepAmount.Value, parallelContexts.Length, nameof(stepAmount));
 
             if (durationInSeconds / stepAmount.Value < 5)
                 throw new ArgumentException("Each load step must last at least 5 seconds.", nameof(durationInSeconds));
+
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(stepAmount.Value, 20, nameof(stepAmount));
         }
 
         ArgumentNullException.ThrowIfNull(scenarios);
@@ -157,14 +159,18 @@ internal sealed class LoadTestContext<T>
                 "At least one scenario is required.",
                 nameof(scenarios));
 
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(scenarios.Length, 100, nameof(scenarios.Length));
+
         for (int i = 0; i < scenarios.Length; ++i)
             for (int j = scenarios.Length - 1; j > i; --j)
                 if (scenarios[i].Name == scenarios[j].Name)
                     throw new DuplicateNameException($"Duplicated scenario: {scenarios[j].Name}");
 
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(scenarios.Length, 100, nameof(scenarios.Length));
+        for (int i = 0; i < scenarios.Length; ++i)
+            ArgumentNullException.ThrowIfNull(scenarios[i].MethodHandler, nameof(scenarios));
 
-        if (workingDirectory != null)
+
+            if (workingDirectory != null)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(workingDirectory);
             Path.GetFullPath(workingDirectory);
