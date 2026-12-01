@@ -45,12 +45,10 @@ unsafe internal sealed class MetricsCollector : IDisposable
 
     public void AddMeasurement(ref Measurement measurement)
     {
-
-        if (_completed)
-            throw new InvalidOperationException("Cannot add measurements after collector completion.");
-
         lock (_lock)
         {
+            if (_completed)
+                throw new InvalidOperationException("Cannot add measurements after collector completion.");
 
             if (_index == Capacity)
             {
@@ -66,6 +64,9 @@ unsafe internal sealed class MetricsCollector : IDisposable
         int errorCode = 0;
         lock (_lock)
         {
+            if (_completed)
+                return;
+
             for (int i = 1, count = ResultTypes.Count; i < count; ++i)
             {
                 if (ResultTypes[i] == error)
@@ -172,34 +173,37 @@ unsafe internal sealed class MetricsCollector : IDisposable
     // Called after all workers stop, and before MetricsProcessor / Dispose.
     internal void Complete()
     {
-        if (_completed)
-            return;
-
-        // Previous full segment must be fully written before the final segment
-        // becomes visible to the processing stage.
-        _AllocNewMemory.GetAwaiter().GetResult();
-
-        long measurementCount = (long)_MeasurementSegmentCounter * Capacity + _index;
-
-        if (_index > 0)
+        lock (_lock)
         {
-            string fileName = Path.Combine(_pathToFolder,
-                $"load_test_{_collectorNumber}_{_MeasurementSegmentCounter}.bin");
+            if (_completed)
+                return;
 
-            using (var handle = File.OpenHandle(
-                fileName, FileMode.Create, FileAccess.Write, FileShare.None))
+            // Previous full segment must be fully written before the final segment
+            // becomes visible to the processing stage.
+            _AllocNewMemory.GetAwaiter().GetResult();
+
+            long measurementCount = (long)_MeasurementSegmentCounter * Capacity + _index;
+
+            if (_index > 0)
             {
-                ReadOnlySpan<byte> bytes = new(_measurements,
-                    checked(_index * sizeof(Measurement)));
-                RandomAccess.Write(handle, bytes, 0);
+                string fileName = Path.Combine(_pathToFolder,
+                    $"load_test_{_collectorNumber}_{_MeasurementSegmentCounter}.bin");
+
+                using (var handle = File.OpenHandle(
+                    fileName, FileMode.Create, FileAccess.Write, FileShare.None))
+                {
+                    ReadOnlySpan<byte> bytes = new(_measurements,
+                        checked(_index * sizeof(Measurement)));
+                    RandomAccess.Write(handle, bytes, 0);
+                }
+
+                ++_MeasurementSegmentCounter;
+                _index = 0;
             }
 
-            ++_MeasurementSegmentCounter;
-            _index = 0;
+            CompletedMeasurementCount = measurementCount;
+            _completed = true;
         }
-
-        CompletedMeasurementCount = measurementCount;
-        _completed = true;
     }
 
     internal string[] GetCompletedSegmentFiles()
@@ -229,6 +233,11 @@ unsafe internal sealed class MetricsCollector : IDisposable
 
     private void Destructor()
     {
+        lock (_lock)
+        {
+            _completed = true;
+        }
+
         // A background spill still uses its old unmanaged buffer and can write
         // _measurements_reserved. It must finish before either pointer is freed.
         SafeExecutor.Run(() => _AllocNewMemory.Wait());

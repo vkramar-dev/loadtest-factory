@@ -16,6 +16,9 @@ public static class LoadTestRunner
         bool generateHtmlReport = true,
         CancellationToken cancellationToken = default)
     {
+        ArgumentOutOfRangeException.ThrowIfLessThan(parallelAmount, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(parallelAmount, GlobalState.MaxWorkerAmount);
+
         return LoadTestRunner.RunAsync(
             Enumerable.Range(0, parallelAmount).ToArray(),
             warmupInSeconds,

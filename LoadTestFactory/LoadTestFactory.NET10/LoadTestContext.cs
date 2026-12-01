@@ -8,6 +8,8 @@ namespace LoadTestFactory;
 
 internal static class GlobalState
 {
+    internal const int MaxWorkerAmount = 3_000_000;
+
     internal const int MaxCollectorAmount = 1000;
 
     internal readonly static ConcurrentDictionary<string, int> IdResolver = new();
