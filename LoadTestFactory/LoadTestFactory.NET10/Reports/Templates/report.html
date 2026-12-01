@@ -164,7 +164,7 @@
       addOptions('Scenarios','s:',data.scenarios);addOptions('Measured calls','c:',calls);
       $('calls-section').hidden=!calls.length;
       let selected='-1';
-      const sorts={scenarios:{key:'count',descending:true},calls:{key:'count',descending:true}};
+      const sorts={scenarios:{key:'count',descending:true},calls:{key:'name',descending:false}};
       function prop(s,key){if(key==='name'||key==='weight'||key==='tailCount'||key==='tailFailed')return s[key];return key.endsWith('Ns')?s.stats.latency[key]:s.stats[key];}
       function cell(row,text,cls){row.append(make('td',text,cls));}
       function renderOperations(kind,items,prefix){

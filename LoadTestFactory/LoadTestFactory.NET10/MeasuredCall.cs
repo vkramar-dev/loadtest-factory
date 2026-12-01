@@ -5,7 +5,10 @@ namespace LoadTestFactory;
 
 public static class MeasuredCall
 {
-    internal static KeyValuePair<string, int>[] GetRegisteredCalls() => GlobalState.IdResolver.ToArray();
+    internal static KeyValuePair<string, int>[] GetRegisteredCalls() =>
+        GlobalState.IdResolver
+            .OrderBy(x => x.Key, StringComparer.Ordinal)
+            .ToArray();
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
     public static async ValueTask AsyncRun([ConstantExpected] string name, Func<Task> testCallHandler)
@@ -55,7 +58,7 @@ public static class MeasuredCall
 
         T result;
         long start = Stopwatch.GetTimestamp();
-        
+
         try
         {
             result = await testCallHandler();

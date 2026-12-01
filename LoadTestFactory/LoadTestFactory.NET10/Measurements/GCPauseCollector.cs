@@ -33,8 +33,7 @@ public sealed class GCPauseCollector : EventListener
 {
     private readonly object _sync = new();
     private readonly List<(long Start, long End)> _pauses = new();
-
-    private volatile EventSource? _runtime;
+    private volatile EventSource _runtime;
     private volatile bool _started;
     private long? _suspendStart;
 
