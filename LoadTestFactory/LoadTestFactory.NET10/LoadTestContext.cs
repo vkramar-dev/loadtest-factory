@@ -271,14 +271,15 @@ internal sealed class LoadTestContext<T>
 
     // Console progress is informational only: a console failure must never
     // interrupt the test or prevent returning calculated results.
-    internal ConsoleStageProgress TryStartStage(bool consoleOutput, string stage)
+    internal ConsoleStageProgress TryStartStage(bool consoleOutput, string stage,
+        long? totalMeasurements = null)
     {
         if (!consoleOutput)
             return null;
 
         try
         {
-            return new ConsoleStageProgress(stage);
+            return new ConsoleStageProgress(stage, totalMeasurements);
         }
         catch (Exception ex)
         {
@@ -286,6 +287,10 @@ internal sealed class LoadTestContext<T>
             return null;
         }
     }
+
+    private ConsoleStageProgress TryStartProcessingStage() => IsConsoleOutput
+        ? TryStartStage(true, "Processing", Collectors.Sum(c => c.CompletedMeasurementCount))
+        : null;
 
     internal async ValueTask TryFinishStageAsync(ConsoleStageProgress progress)
     {
@@ -346,14 +351,14 @@ internal sealed class LoadTestContext<T>
     internal async Task<LoadTestResult> CompileLoadTestResult()
     {
         long metricsStartedAt = Stopwatch.GetTimestamp();
-        ConsoleStageProgress processingProgress = TryStartStage(IsConsoleOutput, "Processing");
+        ConsoleStageProgress processingProgress = TryStartProcessingStage();
         MetricsProcessingResult processed;
         TimeSpan metricsProcessingDuration;
         try
         {
             processed = await MetricsProcessor.ProcessAsync(
                 Collectors, Scenarios, MeasurementStartTimestamp, MeasurementEndTimestamp,
-                DurationInSeconds, CancellationToken);
+                DurationInSeconds, CancellationToken, processingProgress);
             metricsProcessingDuration = Stopwatch.GetElapsedTime(metricsStartedAt);
         }
         finally
@@ -395,7 +400,7 @@ internal sealed class LoadTestContext<T>
     internal async Task<SteppedLoadTestResult> CompileSteppedLoadTestResult(int stepAmount)
     {
         long metricsStartedAt = Stopwatch.GetTimestamp();
-        ConsoleStageProgress progress = TryStartStage(IsConsoleOutput, "Processing");
+        ConsoleStageProgress progress = TryStartProcessingStage();
         LoadTestStepResult[] steps;
         TimeSpan processingDuration;
         DateTimeOffset startedAt = new(ClockAnchorUtc.AddSeconds(WarmupInSeconds));
@@ -403,7 +408,7 @@ internal sealed class LoadTestContext<T>
         {
             steps = await MetricsProcessor.ProcessSteppedAsync(Collectors, Scenarios,
                 MeasurementStartTimestamp, MeasurementEndTimestamp, DurationInSeconds,
-                stepAmount, ParallelAmount, startedAt, CancellationToken);
+                stepAmount, ParallelAmount, startedAt, CancellationToken, progress);
             processingDuration = Stopwatch.GetElapsedTime(metricsStartedAt);
         }
         finally

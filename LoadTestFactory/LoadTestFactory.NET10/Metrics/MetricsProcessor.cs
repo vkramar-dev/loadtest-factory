@@ -1,5 +1,7 @@
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using LoadTestFactory.Notifications;
 
 namespace LoadTestFactory.Metrics;
 
@@ -19,7 +21,8 @@ internal static class MetricsProcessor
 {
     // Exactly 262,144 measurements per buffer (6 MiB), two buffers total.
     private const int MeasurementsPerChunk = 262_144;
-    private const int ChunkBytes = MeasurementsPerChunk * 24;
+    private const int MeasurementBytes = 24;
+    private const int ChunkBytes = MeasurementsPerChunk * MeasurementBytes;
 
     internal static async Task<MetricsProcessingResult> ProcessAsync<T>(
         MetricsCollector[] collectors,
@@ -27,7 +30,8 @@ internal static class MetricsProcessor
         long measurementStartTimestamp,
         long measurementEndTimestamp,
         int measurementSeconds,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        ConsoleStageProgress progress = null)
     {
         var measuredCalls = MeasuredCall.GetRegisteredCalls();
         Dictionary<int, ScenarioAccumulator> byId = new(scenarios.Length + measuredCalls.Length);
@@ -68,7 +72,7 @@ internal static class MetricsProcessor
             {
                 await ReadSegmentAsync(path, readBuffers, byId, errorTypes,
                     measurementStartTimestamp, measurementEndTimestamp,
-                    cancellationToken).ConfigureAwait(false);
+                    cancellationToken, progress).ConfigureAwait(false);
             }
         }
 
@@ -116,7 +120,7 @@ internal static class MetricsProcessor
         MetricsCollector[] collectors, TestScenario<T>[] scenarios,
         long measurementStart, long measurementEnd, int durationSeconds,
         int stepAmount, int parallelAmount, DateTimeOffset startedAtUtc,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, ConsoleStageProgress progress = null)
     {
         int stepSeconds = durationSeconds / stepAmount;
         int stepWorkers = parallelAmount / stepAmount;
@@ -138,7 +142,7 @@ internal static class MetricsProcessor
             cancellationToken.ThrowIfCancellationRequested();
             foreach (string path in collector.GetCompletedSegmentFiles())
                 await ReadSegmentAsync(path, buffers, null, collector.ResultTypes,
-                    measurementStart, measurementEnd, cancellationToken, steps, stepSeconds)
+                    measurementStart, measurementEnd, cancellationToken, progress, steps, stepSeconds)
                     .ConfigureAwait(false);
         }
 
@@ -269,7 +273,10 @@ internal static class MetricsProcessor
         }
     }
 
-    private static async Task ReadSegmentAsync(
+    // Called once for every persisted segment. Unlike the top-level processing
+    // methods, this is a frequently awaited operation in large runs.
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
+    private static async ValueTask ReadSegmentAsync(
         string path,
         byte[][] buffers,
         Dictionary<int, ScenarioAccumulator> byId,
@@ -277,6 +284,7 @@ internal static class MetricsProcessor
         long start,
         long end,
         CancellationToken token,
+        ConsoleStageProgress progress,
         StepBucket[] steps = null, int stepSeconds = 0)
     {
         await using FileStream stream = new(path, FileMode.Open, FileAccess.Read,
@@ -284,7 +292,7 @@ internal static class MetricsProcessor
 
         long remaining = stream.Length;
         int measurementSize = Marshal.SizeOf<Measurement>();
-        if (measurementSize != 24 || remaining % measurementSize != 0)
+        if (measurementSize != MeasurementBytes || remaining % measurementSize != 0)
             throw new InvalidDataException($"Invalid measurement segment size: {path}.");
         if (remaining == 0)
             return;
@@ -307,8 +315,24 @@ internal static class MetricsProcessor
                 pendingRead = stream.ReadExactlyAsync(
                     buffers[next].AsMemory(0, nextBytes), token);
 
-            ProcessChunk(buffers[active].AsSpan(0, currentBytes), byId,
-                errorTypes, start, end, steps, stepSeconds);
+            try
+            {
+                ProcessChunk(buffers[active].AsSpan(0, currentBytes), byId,
+                    errorTypes, start, end, steps, stepSeconds);
+            }
+            catch
+            {
+                // A read-ahead ValueTask must be consumed even if aggregation fails.
+                // Preserve the original processing exception if the read also fails.
+                if (nextBytes > 0)
+                {
+                    try { await pendingRead.ConfigureAwait(false); }
+                    catch { }
+                }
+                throw;
+            }
+
+            progress?.AddProcessedMeasurements(currentBytes / measurementSize);
 
             if (nextBytes == 0)
                 break;

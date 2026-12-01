@@ -151,12 +151,20 @@ internal static class ConsoleOutput
         WriteProgressLine(line, finished);
     }
 
-    internal static void WriteStageProgress(string phase, TimeSpan elapsed, bool finished)
+    internal static void WriteStageProgress(string phase, TimeSpan elapsed, bool finished,
+        long processedMeasurements = 0, long? totalMeasurements = null)
     {
         string time = finished
             ? $"{(long)elapsed.TotalHours:00}:{elapsed.Minutes:00}:{elapsed.Seconds:00}.{elapsed.Milliseconds:000}"
             : FormatElapsed(elapsed);
-        WriteProgressLine($"[{phase,-11}] {time}", finished);
+        string line = $"[{phase,-11}] {time}";
+        if (totalMeasurements.HasValue)
+        {
+            long total = totalMeasurements.Value;
+            double percentage = total == 0 ? 100 : processedMeasurements / (double)total * 100;
+            line += $" | {processedMeasurements:N0} / {total:N0} ({percentage:F2}%)";
+        }
+        WriteProgressLine(line, finished);
     }
 
     // Only one terminal line is used for each phase. During a phase we repaint

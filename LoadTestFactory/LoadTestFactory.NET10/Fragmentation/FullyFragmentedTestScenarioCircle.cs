@@ -1,6 +1,6 @@
 ﻿namespace LoadTestFactory.Fragmentation;
 
-public sealed class FullyFragmentedTestScenarioCircle<T>
+internal sealed class FullyFragmentedTestScenarioCircle<T>
 {
     private readonly TestScenario<T>[] _scenarios;
 
@@ -15,7 +15,7 @@ public sealed class FullyFragmentedTestScenarioCircle<T>
         _scenarios = fragmentator.Fragment();
     }
 
-    public TestScenarioIterator<T> GetIterator()
+    internal TestScenarioIterator<T> GetIterator()
     {
         return new TestScenarioIterator<T>(_scenarios);
     }

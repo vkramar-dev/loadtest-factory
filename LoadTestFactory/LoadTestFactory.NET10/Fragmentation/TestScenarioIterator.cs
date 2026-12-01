@@ -1,6 +1,6 @@
 ﻿namespace LoadTestFactory.Fragmentation;
 
-public sealed class TestScenarioIterator<T>(TestScenario<T>[] scenarios)
+internal sealed class TestScenarioIterator<T>(TestScenario<T>[] scenarios)
 {
     private readonly TestScenario<T>[] _scenarios = scenarios;
 

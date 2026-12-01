@@ -12,20 +12,31 @@ public class SteppedReportTests
     public async Task Stepped_runner_respects_report_output_and_preserves_results(bool generateHtmlReport)
     {
         DirectoryInfo directory = Directory.CreateTempSubdirectory("lte-stepped-report-");
+        TextWriter previous = Console.Out;
+        using var captured = new StringWriter();
+        Console.SetOut(captured);
         try
         {
             var scenario = new TestScenario<int>("<script>scenario</script>", 4,
-                _ => MeasuredCall.AsyncRun("inner<&>", () => Task.Delay(5)));
+                async _ => await MeasuredCall.AsyncRun("inner<&>", () => Task.Delay(5)));
             var result = await LoadTestRunner.RunSteppedLoadAsync([0, 1], 0, 10, 2, [scenario],
-                workingDirectory: directory.FullName, consoleOutput: false,
+                workingDirectory: directory.FullName, consoleOutput: generateHtmlReport,
                 generateHtmlReport: generateHtmlReport);
             Assert.Equal(2, result.Steps.Count);
             Assert.All(result.Steps, step => Assert.True(step.OverallStatistics.TotalCount > 0));
             if (!generateHtmlReport)
             {
                 Assert.Empty(directory.GetFiles("*.html"));
+                Assert.Empty(captured.ToString());
                 return;
             }
+
+            long measurements = result.Steps.Sum(step =>
+                step.OverallStatistics.TotalCount + step.CompletionTail.TotalCount +
+                step.StabilizationScenarioCount + step.StabilizationMeasuredCallCount +
+                step.MeasuredCalls.Sum(call => call.Statistics.TotalCount + call.CompletionTail.TotalCount));
+            Assert.Contains("[Processing ]", captured.ToString());
+            Assert.Contains($"{measurements:N0} / {measurements:N0} ({100.0:F2}%)", captured.ToString());
 
             string html = File.ReadAllText(Assert.Single(directory.GetFiles("*.html")).FullName);
             Assert.DoesNotContain("<script>scenario</script>", html);
@@ -51,7 +62,7 @@ public class SteppedReportTests
                     item.GetProperty("timeline").EnumerateArray().Sum(p => p.GetProperty("count").GetInt64()));
             }
         }
-        finally { directory.Delete(recursive: true); }
+        finally { Console.SetOut(previous); directory.Delete(recursive: true); }
     }
 
     [Fact]

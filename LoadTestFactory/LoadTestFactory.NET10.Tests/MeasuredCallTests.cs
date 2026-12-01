@@ -85,8 +85,8 @@ public class MeasuredCallTests
         }
 
         Task call = generic
-            ? MeasuredCall.AsyncRun<int>("failed", Handler)
-            : MeasuredCall.AsyncRun("failed", (Func<Task>)Handler);
+            ? MeasuredCall.AsyncRun<int>("failed", Handler).AsTask()
+            : MeasuredCall.AsyncRun("failed", (Func<Task>)Handler).AsTask();
         if (asyncFailure)
         {
             Assert.False(call.IsCompleted);

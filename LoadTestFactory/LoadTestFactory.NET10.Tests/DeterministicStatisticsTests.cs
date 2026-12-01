@@ -19,6 +19,7 @@ public class DeterministicStatisticsTests
 
         var metrics = await run.ReadWindowAsync(2, scenario);
         Assert.Equal(MetricsCollector.Capacity + 1L, metrics.Overall.TotalCount);
+        Assert.Equal(metrics.Overall.TotalCount, run.Collector.CompletedMeasurementCount);
         Assert.Equal(0L, metrics.CompletionTail.TotalCount);
         double expectedNs = elapsed * 1_000_000_000.0 / Stopwatch.Frequency;
         Assert.NotNull(metrics.Overall.Latency.MeanNanoseconds);
@@ -42,6 +43,7 @@ public class DeterministicStatisticsTests
         var metrics = await run.ReadWindowAsync(2, scenario);
         Assert.Equal(count, metrics.Overall.TotalCount);
         Assert.Equal(2, run.Collector.GetCompletedSegmentFiles().Length);
+        Assert.Equal((long)count, run.Collector.CompletedMeasurementCount);
     }
 
     [Fact]
@@ -305,6 +307,7 @@ public class DeterministicStatisticsTests
             long calls = result.Sum(step => step.MeasuredCalls.Sum(IndependentSupport.Accounted) + step.StabilizationMeasuredCallCount);
             Assert.Equal(9L, scenarios);
             Assert.Equal(2L, calls);
+            Assert.Equal(scenarios + calls, collector.CompletedMeasurementCount);
             Assert.All(result, step =>
                 Assert.Equal(step.OverallStatistics.TotalCount, step.OverallStatistics.Timeline.Sum(second => second.TotalCount)));
         }

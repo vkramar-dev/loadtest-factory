@@ -9,18 +9,21 @@ public class RunnerTests
     {
         const string callName = "runner.call";
         int calls = 0;
-        var scenario = new TestScenario<int>("runner.scenario", 1, _ =>
-            MeasuredCall.AsyncRun(callName, async () =>
+        var scenario = new TestScenario<int>("runner.scenario", 1, async _ =>
+            await MeasuredCall.AsyncRun(callName, async () =>
             {
                 calls++;
                 await Task.Delay(5);
                 throw new ApplicationException();
             }));
         DirectoryInfo directory = Directory.CreateTempSubdirectory("lte-runner-");
+        TextWriter previous = Console.Out;
+        using var captured = new StringWriter();
+        Console.SetOut(captured);
         try
         {
             var report = await LoadTestRunner.RunAsync(new[] { 0 }, 0, 1, [scenario],
-                workingDirectory: directory.FullName, consoleOutput: false);
+                workingDirectory: directory.FullName, consoleOutput: true);
             var outer = Assert.Single(report.Scenarios);
             var inner = Assert.Single(report.MeasuredCalls, c => c.Name == callName);
             Assert.True(calls > 0);
@@ -43,10 +46,14 @@ public class RunnerTests
             Assert.Equal((long)calls, inner.Statistics.FailedCount + inner.CompletionTail.FailedCount);
             Assert.Equal(0L, inner.Statistics.SuccessCount + inner.CompletionTail.SuccessCount);
             Assert.Contains("ERRORS BY SCENARIO", report.ToString());
+            long measurements = 2L * calls;
+            Assert.Contains("[Processing ]", captured.ToString());
+            Assert.Contains($"{measurements:N0} / {measurements:N0} ({100.0:F2}%)", captured.ToString());
             Assert.Single(directory.GetFiles("*.html"));
         }
         finally
         {
+            Console.SetOut(previous);
             directory.Delete(recursive: true);
         }
     }

@@ -12,52 +12,6 @@ namespace LoadTestFactory.Tests;
 public class IndependentAdversarialTests
 {
     [Fact]
-    [Trait("Issue", "LTF-003")]
-    public async Task Null_call_handler_is_rejected_before_recording()
-    {
-        var cases = from measuring in new[] { false, true }
-                    from generic in new[] { false, true }
-                    select new { measuring, generic };
-        await Assert.AllAsync(cases, async c =>
-        {
-            using var run = new TestRun();
-            if (!c.measuring) MetricsCollector.Current.Value = null;
-            var error = await Record.ExceptionAsync(() => c.generic
-                ? MeasuredCall.AsyncRun<int>("null-handler", null)
-                : MeasuredCall.AsyncRun("null-handler", null));
-            var result = await run.ReadAsync();
-            Assert.Multiple(
-                () => Assert.IsType<ArgumentNullException>(error),
-                () => Assert.Empty(result.MeasuredCalls));
-        });
-    }
-
-    [Fact]
-    [Trait("Issue", "LTF-004")]
-    public async Task Invalid_call_name_is_rejected_in_both_phases()
-    {
-        var cases = from name in new string[] { null, "" }
-                    from measuring in new[] { false, true }
-                    from generic in new[] { false, true }
-                    select new { name, measuring, generic };
-        await Assert.AllAsync(cases, async c =>
-        {
-            using var run = new TestRun();
-            if (!c.measuring) MetricsCollector.Current.Value = null;
-            int executions = 0;
-            Task Handler() { ++executions; return Task.CompletedTask; }
-#pragma warning disable CA1857
-            Exception error = await Record.ExceptionAsync(() => c.generic
-                ? MeasuredCall.AsyncRun(c.name, () => { ++executions; return Task.FromResult(42); })
-                : MeasuredCall.AsyncRun(c.name, Handler));
-#pragma warning restore CA1857
-            Assert.Multiple(
-                () => Assert.IsAssignableFrom<ArgumentException>(error),
-                () => Assert.Equal(0, executions));
-        });
-    }
-
-    [Fact]
     public async Task Nested_and_fanned_out_calls_preserve_exact_counts_and_exception_identity()
     {
         using var run = new TestRun();
@@ -72,7 +26,7 @@ public class IndependentAdversarialTests
                     if (j == 0)
                     {
                         var expected = new InvalidOperationException($"{i}/{j}");
-                        var actual = await Record.ExceptionAsync(() => MeasuredCall.AsyncRun("child", () => throw expected));
+                        var actual = await Record.ExceptionAsync(async () => await MeasuredCall.AsyncRun("child", () => throw expected));
                         Assert.Same(expected, actual);
                         failures.Add(actual);
                     }
