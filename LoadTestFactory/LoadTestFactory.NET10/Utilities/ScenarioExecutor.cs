@@ -1,10 +1,11 @@
-using System.Diagnostics;
+using System.Runtime.CompilerServices;
 
 namespace LoadTestFactory.Utilities;
 
 internal static class ScenarioExecutor
 {
-    internal static async Task<Exception> ExecuteSafeAsync<T>(this TestScenario<T> scenario, T context)
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+    internal static async ValueTask<Exception> ExecuteSafeAsync<T>(this TestScenario<T> scenario, T context)
     {
         try
         {
@@ -17,7 +18,8 @@ internal static class ScenarioExecutor
         }
     }
 
-    internal static async Task ExecuteMeasuredAsync<T>(
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
+    internal static async ValueTask ExecuteMeasuredAsync<T>(
         this TestScenario<T> scenario,
         T context,
         MetricsCollector collector,

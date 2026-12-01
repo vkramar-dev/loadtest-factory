@@ -1,5 +1,5 @@
-﻿using System.Collections.Concurrent;
-using System.Diagnostics.CodeAnalysis;
+﻿using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
 
 namespace LoadTestFactory;
 
@@ -7,7 +7,8 @@ public static class MeasuredCall
 {
     internal static KeyValuePair<string, int>[] GetRegisteredCalls() => GlobalState.IdResolver.ToArray();
 
-    public static async Task AsyncRun([ConstantExpected] string name, Func<Task> testCallHandler)
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
+    public static async ValueTask AsyncRun([ConstantExpected] string name, Func<Task> testCallHandler)
     {
         MetricsCollector collector = MetricsCollector.Current.Value;
         if (collector == null)
@@ -40,7 +41,8 @@ public static class MeasuredCall
         collector.AddMeasurement(ref newMeasurement);
     }
 
-    public static async Task<T> AsyncRun<T>([ConstantExpected] string name, Func<Task<T>> testCallHandler)
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+    public static async ValueTask<T> AsyncRun<T>([ConstantExpected] string name, Func<Task<T>> testCallHandler)
     {
         MetricsCollector collector = MetricsCollector.Current.Value;
         if (collector == null)

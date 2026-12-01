@@ -66,7 +66,7 @@ unsafe internal sealed class MetricsCollector : IDisposable
         int errorCode = 0;
         lock (_lock)
         {
-            for (int i = 1; i < ResultTypes.Count; ++i)
+            for (int i = 1, count = ResultTypes.Count; i < count; ++i)
             {
                 if (ResultTypes[i] == error)
                 {
