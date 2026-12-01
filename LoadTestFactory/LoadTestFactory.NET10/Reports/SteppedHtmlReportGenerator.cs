@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace LoadTestFactory.Reports;
 
-public static partial class HtmlReportGenerator
+internal static partial class HtmlReportGenerator
 {
     private const string SteppedResourceName = "LoadTestFactory.SteppedReportTemplate";
     private static readonly Lazy<string> SteppedTemplate = new(() =>
@@ -40,8 +40,8 @@ public static partial class HtmlReportGenerator
         {
             generatedAtUtc = DateTimeOffset.UtcNow,
             startedAtUtc = result.MeasurementStartedAtUtc,
-            workers = result.ParallelAmount,
-            stepAmount = result.StepAmount,
+            workers = result.WorkerCount,
+            stepCount = result.StepCount,
             warmupSeconds = result.WarmupDuration.TotalSeconds,
             durationSeconds = result.MeasurementDuration.TotalSeconds,
             elapsedSeconds = result.ActualOverallDuration.TotalSeconds,
@@ -49,7 +49,7 @@ public static partial class HtmlReportGenerator
             steps = result.Steps.Select(step => new
             {
                 number = step.StepNumber,
-                workers = step.ParallelAmount,
+                workers = step.WorkerCount,
                 measurementSeconds = step.MeasurementDuration.TotalSeconds,
                 startedAtUtc = step.MeasurementStartedAtUtc,
                 overall = ToStatistics(step.OverallStatistics),

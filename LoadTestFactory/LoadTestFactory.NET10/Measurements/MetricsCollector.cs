@@ -5,17 +5,17 @@ namespace LoadTestFactory.Measurements;
 
 unsafe internal sealed class MetricsCollector : IDisposable
 {
-    public List<string> ResultTypes = new List<string>(["Success"]);
+    public List<string> ResultTypeNames = new List<string>(["Success"]);
 
     internal const int Capacity = 100_000;
     internal static readonly AsyncLocal<MetricsCollector> Current = new();
-    Measurement* _measurements = null;
-    Measurement* _measurements_reserved = null;
-    volatile int _MeasurementSegmentCounter = 0;
+    Measurement* _activeBuffer = null;
+    Measurement* _spareBuffer = null;
+    volatile int _segmentCount = 0;
     volatile int _index = 0;
 
-    // One writer per collector; the monitoring timer only reads these counters.
-    // Do not derive progress from _MeasurementSegmentCounter, which is updated
+    // A collector can serve multiple workers; the monitoring timer reads these counters.
+    // Do not derive progress from _segmentCount, which is updated
     // after asynchronous disk serialization.
     private long _completedExecutions;
     private long _failedExecutions;
@@ -23,7 +23,7 @@ unsafe internal sealed class MetricsCollector : IDisposable
     private long _bufferBlockingTicks;
     private long _maxBufferBlockingTicks;
     readonly int _collectorNumber;
-    private Task _AllocNewMemory = Task.CompletedTask;
+    private Task _pendingSpill = Task.CompletedTask;
     private bool _completed;
     private int _disposed;
     private string _pathToFolder;
@@ -34,11 +34,11 @@ unsafe internal sealed class MetricsCollector : IDisposable
         _collectorNumber = collectorNumber;
         _pathToFolder = pathToFolder;
         
-        _measurements = (Measurement*)NativeMemory.AllocZeroed(
+        _activeBuffer = (Measurement*)NativeMemory.AllocZeroed(
             (nuint)Capacity,
             (nuint)sizeof(Measurement));
 
-        _measurements_reserved = (Measurement*)NativeMemory.AllocZeroed(
+        _spareBuffer = (Measurement*)NativeMemory.AllocZeroed(
             (nuint)Capacity,
             (nuint)sizeof(Measurement));
     }
@@ -52,10 +52,10 @@ unsafe internal sealed class MetricsCollector : IDisposable
 
             if (_index == Capacity)
             {
-                HandleMemoryDepleting();
+                RotateFullBuffer();
             }
 
-            _measurements[_index++] = measurement;
+            _activeBuffer[_index++] = measurement;
         }
     }
 
@@ -67,9 +67,9 @@ unsafe internal sealed class MetricsCollector : IDisposable
             if (_completed)
                 return;
 
-            for (int i = 1, count = ResultTypes.Count; i < count; ++i)
+            for (int i = 1, count = ResultTypeNames.Count; i < count; ++i)
             {
-                if (ResultTypes[i] == error)
+                if (ResultTypeNames[i] == error)
                 {
                     errorCode = i;
                     break;
@@ -78,8 +78,8 @@ unsafe internal sealed class MetricsCollector : IDisposable
 
             if (errorCode == 0)
             {
-                ResultTypes.Add(error);
-                errorCode = ResultTypes.Count - 1;
+                ResultTypeNames.Add(error);
+                errorCode = ResultTypeNames.Count - 1;
             }
         }
 
@@ -88,19 +88,19 @@ unsafe internal sealed class MetricsCollector : IDisposable
         AddMeasurement(ref measurement);
     }
 
-    private void HandleMemoryDepleting()
+    private void RotateFullBuffer()
     {
         // Measure only waits for a background spill that has not finished yet.
         long startAt = 0;
-        if (!_AllocNewMemory.IsCompleted)
+        if (!_pendingSpill.IsCompleted)
             startAt = Stopwatch.GetTimestamp();
 
-        _AllocNewMemory.Wait();
+        _pendingSpill.Wait();
 
         // Switch immediately to the prepared spare buffer.
-        Measurement* oldAddress = _measurements;
-        _measurements = _measurements_reserved;
-        _measurements_reserved = null;
+        Measurement* oldAddress = _activeBuffer;
+        _activeBuffer = _spareBuffer;
+        _spareBuffer = null;
         _index = 0;
 
         if (startAt != 0)
@@ -112,11 +112,11 @@ unsafe internal sealed class MetricsCollector : IDisposable
             _maxBufferBlockingTicks = Math.Max(_maxBufferBlockingTicks, elapsedTicks);
         }
 
-        _AllocNewMemory = Task.Factory.StartNew(() =>
+        _pendingSpill = Task.Factory.StartNew(() =>
         {
             string backupFileName = Path.Combine(
                                         _pathToFolder,
-                                        $"load_test_{_collectorNumber}_{_MeasurementSegmentCounter}.bin");
+                                        $"load_test_{_collectorNumber}_{_segmentCount}.bin");
 
 
             ReadOnlySpan<byte> bytes = new(oldAddress, checked(Capacity * sizeof(Measurement)));
@@ -133,13 +133,11 @@ unsafe internal sealed class MetricsCollector : IDisposable
                 NativeMemory.Free(oldAddress);
             }
 
-            //Capacity_Reserved = GlobalState.GetBufferCapacity();
-
-            _measurements_reserved = (Measurement*)NativeMemory.AllocZeroed(
+            _spareBuffer = (Measurement*)NativeMemory.AllocZeroed(
                                                                     (nuint)Capacity,
                                                                     (nuint)sizeof(Measurement));
 
-            ++_MeasurementSegmentCounter;
+            ++_segmentCount;
 
         }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
     }
@@ -180,24 +178,24 @@ unsafe internal sealed class MetricsCollector : IDisposable
 
             // Previous full segment must be fully written before the final segment
             // becomes visible to the processing stage.
-            _AllocNewMemory.GetAwaiter().GetResult();
+            _pendingSpill.GetAwaiter().GetResult();
 
-            long measurementCount = (long)_MeasurementSegmentCounter * Capacity + _index;
+            long measurementCount = (long)_segmentCount * Capacity + _index;
 
             if (_index > 0)
             {
                 string fileName = Path.Combine(_pathToFolder,
-                    $"load_test_{_collectorNumber}_{_MeasurementSegmentCounter}.bin");
+                    $"load_test_{_collectorNumber}_{_segmentCount}.bin");
 
                 using (var handle = File.OpenHandle(
                     fileName, FileMode.Create, FileAccess.Write, FileShare.None))
                 {
-                    ReadOnlySpan<byte> bytes = new(_measurements,
+                    ReadOnlySpan<byte> bytes = new(_activeBuffer,
                         checked(_index * sizeof(Measurement)));
                     RandomAccess.Write(handle, bytes, 0);
                 }
 
-                ++_MeasurementSegmentCounter;
+                ++_segmentCount;
                 _index = 0;
             }
 
@@ -211,7 +209,7 @@ unsafe internal sealed class MetricsCollector : IDisposable
         if (!_completed)
             throw new InvalidOperationException("Complete the collector before reading segments.");
 
-        string[] files = new string[_MeasurementSegmentCounter];
+        string[] files = new string[_segmentCount];
         for (int i = 0; i < files.Length; ++i)
             files[i] = Path.Combine(_pathToFolder, $"load_test_{_collectorNumber}_{i}.bin");
 
@@ -221,17 +219,17 @@ unsafe internal sealed class MetricsCollector : IDisposable
     public void Dispose()
     {
         if (Interlocked.Exchange(ref _disposed, 1) == 0)
-            Destructor();
+            ReleaseBuffers();
         GC.SuppressFinalize(this);
     }
 
     ~MetricsCollector()
     {
         if (Interlocked.Exchange(ref _disposed, 1) == 0)
-            Destructor();
+            ReleaseBuffers();
     }
 
-    private void Destructor()
+    private void ReleaseBuffers()
     {
         lock (_lock)
         {
@@ -239,23 +237,23 @@ unsafe internal sealed class MetricsCollector : IDisposable
         }
 
         // A background spill still uses its old unmanaged buffer and can write
-        // _measurements_reserved. It must finish before either pointer is freed.
-        SafeExecutor.Run(() => _AllocNewMemory.Wait());
+        // _spareBuffer. It must finish before either pointer is freed.
+        SafeExecutor.Run(() => _pendingSpill.Wait());
 
-        if (_measurements != null)
+        if (_activeBuffer != null)
         {
-            SafeExecutor.Run(() => NativeMemory.Free(_measurements));
-            _measurements = null;
+            SafeExecutor.Run(() => NativeMemory.Free(_activeBuffer));
+            _activeBuffer = null;
         }
 
-        if (_measurements_reserved != null)
+        if (_spareBuffer != null)
         {
-            SafeExecutor.Run(() => NativeMemory.Free(_measurements_reserved));
-            _measurements_reserved = null;
+            SafeExecutor.Run(() => NativeMemory.Free(_spareBuffer));
+            _spareBuffer = null;
         }
 
         // Task.CompletedTask may be shared by the runtime; do not dispose it.
-        if (!ReferenceEquals(_AllocNewMemory, Task.CompletedTask))
-            _AllocNewMemory.Dispose();
+        if (!ReferenceEquals(_pendingSpill, Task.CompletedTask))
+            _pendingSpill.Dispose();
     }
 }

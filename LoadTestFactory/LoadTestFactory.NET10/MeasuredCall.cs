@@ -6,28 +6,28 @@ namespace LoadTestFactory;
 public static class MeasuredCall
 {
     internal static KeyValuePair<string, int>[] GetRegisteredCalls() =>
-        GlobalState.IdResolver
+        GlobalState.MeasuredCallIds
             .OrderBy(x => x.Key, StringComparer.Ordinal)
             .ToArray();
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
-    public static async ValueTask AsyncRun([ConstantExpected] string name, Func<Task> testCallHandler)
+    public static async ValueTask RunAsync([ConstantExpected] string name, Func<Task> handler)
     {
         MetricsCollector collector = MetricsCollector.Current.Value;
         if (collector == null)
         {
-            await testCallHandler();
+            await handler();
             return;
         }
 
-        int callId = GlobalState.IdResolver.GetOrAdd(
-            name, static _ => GlobalState.NextId());
+        int callId = GlobalState.MeasuredCallIds.GetOrAdd(
+            name, static _ => GlobalState.AllocateId());
 
         long start = Stopwatch.GetTimestamp();
 
         try
         {
-            await testCallHandler();
+            await handler();
         }
         catch (Exception ex)
         {
@@ -45,23 +45,23 @@ public static class MeasuredCall
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public static async ValueTask<T> AsyncRun<T>([ConstantExpected] string name, Func<Task<T>> testCallHandler)
+    public static async ValueTask<T> RunAsync<T>([ConstantExpected] string name, Func<Task<T>> handler)
     {
         MetricsCollector collector = MetricsCollector.Current.Value;
         if (collector == null)
         {
-            return await testCallHandler();
+            return await handler();
         }
 
-        int callId = GlobalState.IdResolver.GetOrAdd(
-            name, static _ => GlobalState.NextId());
+        int callId = GlobalState.MeasuredCallIds.GetOrAdd(
+            name, static _ => GlobalState.AllocateId());
 
         T result;
         long start = Stopwatch.GetTimestamp();
 
         try
         {
-            result = await testCallHandler();
+            result = await handler();
         }
         catch (Exception ex)
         {

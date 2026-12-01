@@ -9,7 +9,7 @@ namespace LoadTestFactory.Reports;
 /// Generates a self-contained, offline HTML report from already calculated load-test results.
 /// Does not read raw measurement files or alter the measured workload.
 /// </summary>
-public static partial class HtmlReportGenerator
+internal static partial class HtmlReportGenerator
 {
     private const string ResourceName = "LoadTestFactory.ReportTemplate";
     private const string DataPlaceholder = "__LOAD_TEST_REPORT_DATA__";
@@ -18,7 +18,7 @@ public static partial class HtmlReportGenerator
     private static readonly Lazy<string> Template = new(LoadTemplate);
 
     /// <summary>Builds a self-contained HTML document without writing files.</summary>
-    public static string Generate(LoadTestResult result)
+    internal static string Generate(LoadTestResult result)
     {
         ArgumentNullException.ThrowIfNull(result);
 
@@ -29,7 +29,7 @@ public static partial class HtmlReportGenerator
     }
 
     /// <summary>Saves a self-contained HTML file, returning its absolute path.</summary>
-    public static string Save(LoadTestResult result, string outputPath)
+    internal static string Save(LoadTestResult result, string outputPath)
     {
         ArgumentNullException.ThrowIfNull(result);
         ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
@@ -69,7 +69,7 @@ public static partial class HtmlReportGenerator
         {
             generatedAtUtc = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture),
             startedAtUtc = result.MeasurementStartedAtUtc.ToString("O", CultureInfo.InvariantCulture),
-            workers = result.ParallelAmount,
+            workers = result.WorkerCount,
             warmupSeconds = result.WarmupDuration.TotalSeconds,
             durationSeconds = result.MeasurementDuration.TotalSeconds,
             elapsedSeconds = result.ActualOverallDuration.TotalSeconds,

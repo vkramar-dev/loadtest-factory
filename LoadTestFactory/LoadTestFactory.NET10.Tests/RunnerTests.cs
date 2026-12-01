@@ -10,7 +10,7 @@ public class RunnerTests
         const string callName = "runner.call";
         int calls = 0;
         var scenario = new TestScenario<int>("runner.scenario", 1, async _ =>
-            await MeasuredCall.AsyncRun(callName, async () =>
+            await MeasuredCall.RunAsync(callName, async () =>
             {
                 calls++;
                 await Task.Delay(5);
@@ -94,7 +94,7 @@ public class RunnerTests
         {
             var report = await LoadTestRunner.RunAsync(contexts, 1, 1, scenarios,
                 workingDirectory: directory.FullName, consoleOutput: false);
-            Assert.Equal(contexts.Length, report.ParallelAmount);
+            Assert.Equal(contexts.Length, report.WorkerCount);
             Assert.All(contexts, context =>
             {
                 Assert.True(context.WarmupA > 0);
@@ -132,7 +132,7 @@ public class RunnerTests
                 workingDirectory: directory.FullName, consoleOutput: false);
 
             Assert.Equal(contexts, received.Keys.OrderBy(value => value).ToArray());
-            Assert.Equal(contexts.Length, report.ParallelAmount);
+            Assert.Equal(contexts.Length, report.WorkerCount);
         }
         finally
         {

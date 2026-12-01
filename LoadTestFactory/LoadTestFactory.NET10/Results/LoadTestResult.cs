@@ -20,7 +20,7 @@ public sealed class LoadTestResult
     public IReadOnlyList<GCPause> GcPauses { get; init; } = Array.Empty<GCPause>();
 
     /// <summary>Gets the configured number of concurrent workers.</summary>
-    public int ParallelAmount { get; init; }
+    public int WorkerCount { get; init; }
 
     /// <summary>Gets the configured duration of the warm-up phase.</summary>
     public TimeSpan WarmupDuration { get; init; }

@@ -18,7 +18,7 @@ public class SteppedReportTests
         try
         {
             var scenario = new TestScenario<int>("<script>scenario</script>", 4,
-                async _ => await MeasuredCall.AsyncRun("inner<&>", () => Task.Delay(5)));
+                async _ => await MeasuredCall.RunAsync("inner<&>", () => Task.Delay(5)));
             var result = await LoadTestRunner.RunSteppedLoadAsync([0, 1], 0, 10, 2, [scenario],
                 workingDirectory: directory.FullName, consoleOutput: generateHtmlReport,
                 generateHtmlReport: generateHtmlReport);
@@ -47,7 +47,7 @@ public class SteppedReportTests
             {
                 var actual = result.Steps[i];
                 var item = steps[i];
-                Assert.Equal(actual.ParallelAmount, item.GetProperty("workers").GetInt32());
+                Assert.Equal(actual.WorkerCount, item.GetProperty("workers").GetInt32());
                 Assert.Equal(actual.MeasurementDuration.TotalSeconds, item.GetProperty("measurementSeconds").GetDouble());
                 Assert.Equal(actual.OverallStatistics.TotalCount, item.GetProperty("overall").GetProperty("count").GetInt64());
                 Assert.Equal(actual.OverallStatistics.Throughput.Mean, item.GetProperty("overall").GetProperty("meanRps").GetDouble());

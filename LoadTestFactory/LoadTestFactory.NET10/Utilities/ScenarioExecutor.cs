@@ -9,7 +9,7 @@ internal static class ScenarioExecutor
     {
         try
         {
-            await scenario.MethodHandler(context);
+            await scenario.Handler(context);
             return null;
         }
         catch(Exception ex)

@@ -29,7 +29,7 @@ public readonly record struct GCPause(long StartMs, long EndMs)
     }
 }
 
-public sealed class GCPauseCollector : EventListener
+internal sealed class GCPauseCollector : EventListener
 {
     private readonly object _sync = new();
     private readonly List<(long Start, long End)> _pauses = new();

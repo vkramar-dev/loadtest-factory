@@ -9,7 +9,7 @@ public sealed class LoadTestStepResult
     public int StepNumber { get; init; }
 
     /// <summary>Gets the configured number of active workers during the step.</summary>
-    public int ParallelAmount { get; init; }
+    public int WorkerCount { get; init; }
 
     /// <summary>Gets the duration of the measurement window.</summary>
     public TimeSpan MeasurementDuration { get; init; }

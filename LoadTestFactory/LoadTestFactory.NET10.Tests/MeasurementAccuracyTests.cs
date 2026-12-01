@@ -228,11 +228,11 @@ public class MeasurementAccuracyTests
         var scenario = new TestScenario<int>("calls", 1, async _ =>
         {
             await Task.Yield();
-            await MeasuredCall.AsyncRun("after-await", () => Task.CompletedTask);
+            await MeasuredCall.RunAsync("after-await", () => Task.CompletedTask);
             await Task.Delay(1).ConfigureAwait(false);
-            await MeasuredCall.AsyncRun("after-configure-await", () => Task.CompletedTask);
+            await MeasuredCall.RunAsync("after-configure-await", () => Task.CompletedTask);
             await Task.Run(async () =>
-                await MeasuredCall.AsyncRun("inside-task-run", () => Task.CompletedTask));
+                await MeasuredCall.RunAsync("inside-task-run", () => Task.CompletedTask));
             Interlocked.Increment(ref scenarios);
         });
 
@@ -266,7 +266,7 @@ public class MeasurementAccuracyTests
             {
                 try
                 {
-                    MeasuredCall.AsyncRun("off-thread", () => Task.CompletedTask).GetAwaiter().GetResult();
+                    MeasuredCall.RunAsync("off-thread", () => Task.CompletedTask).GetAwaiter().GetResult();
                 }
                 catch (Exception ex)
                 {
@@ -362,7 +362,7 @@ public class MeasurementAccuracyTests
         var scenario = new TestScenario<HttpWorker>("GET", 1, async worker =>
         {
             bool measuring = MetricsCollector.Current.Value != null;
-            await MeasuredCall.AsyncRun("GET /", async () =>
+            await MeasuredCall.RunAsync("GET /", async () =>
             {
                 using var response = await worker.Client.GetAsync(url);
                 response.EnsureSuccessStatusCode();
@@ -430,7 +430,7 @@ public class MeasurementAccuracyTests
             long now = Stopwatch.GetTimestamp();
             Interlocked.CompareExchange(ref firstSeen[worker], now, 0);
             Interlocked.Increment(ref executions);
-            await MeasuredCall.AsyncRun("step-call", () => Task.Delay(10));
+            await MeasuredCall.RunAsync("step-call", () => Task.Delay(10));
         });
 
         try
@@ -447,7 +447,7 @@ public class MeasurementAccuracyTests
             
             Assert.Equal(executions, scenarios);
             Assert.Equal(executions, calls);
-            Assert.Equal([2, 4], result.Steps.Select(step => step.ParallelAmount).ToArray());
+            Assert.Equal([2, 4], result.Steps.Select(step => step.WorkerCount).ToArray());
             Assert.InRange(gapSeconds, 4.0, 6.5);
             IndependentSupport.AssertNoMeasurementFiles(directory.FullName);
         }

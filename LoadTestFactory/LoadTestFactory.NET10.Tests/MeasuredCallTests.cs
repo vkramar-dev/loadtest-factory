@@ -19,7 +19,7 @@ public class MeasuredCallTests
         object expected = new();
         if (generic)
         {
-            var actual = await MeasuredCall.AsyncRun("success", () =>
+            var actual = await MeasuredCall.RunAsync("success", () =>
             {
                 calls++;
                 return Task.FromResult(expected);
@@ -28,7 +28,7 @@ public class MeasuredCallTests
         }
         else
         {
-            await MeasuredCall.AsyncRun("success", () =>
+            await MeasuredCall.RunAsync("success", () =>
             {
                 calls++;
                 return Task.CompletedTask;
@@ -85,8 +85,8 @@ public class MeasuredCallTests
         }
 
         Task call = generic
-            ? MeasuredCall.AsyncRun<int>("failed", Handler).AsTask()
-            : MeasuredCall.AsyncRun("failed", (Func<Task>)Handler).AsTask();
+            ? MeasuredCall.RunAsync<int>("failed", Handler).AsTask()
+            : MeasuredCall.RunAsync("failed", (Func<Task>)Handler).AsTask();
         if (asyncFailure)
         {
             Assert.False(call.IsCompleted);

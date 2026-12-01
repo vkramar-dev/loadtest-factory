@@ -16,34 +16,34 @@ public class ScenarioWeightTests
         var c = new TestScenario<int>("C", 30, _ => Task.CompletedTask);
         TestScenario<int>[] first = [a, b, c];
 
-        var firstCircle = new FullyFragmentedTestScenarioCircle<int>(first);
+        var firstCircle = new WeightedScenarioSchedule<int>(first);
         AssertCycle(firstCircle, [(a, 1), (b, 2), (c, 3)]);
         Assert.Equal(new[] { a, b, c }, first);
         Assert.Equal(new[] { 10, 20, 30 }, first.Select(s => s.Weight).ToArray());
 
         var d = new TestScenario<int>("D", newWeight, _ => Task.CompletedTask);
         TestScenario<int>[] second = [a, b, c, d];
-        var secondCircle = new FullyFragmentedTestScenarioCircle<int>(second);
+        var secondCircle = new WeightedScenarioSchedule<int>(second);
         AssertCycle(secondCircle, [(a, countA), (b, countB), (c, countC), (d, countD)]);
         Assert.Equal(new[] { a, b, c, d }, second);
         Assert.Equal(new[] { 10, 20, 30, newWeight }, second.Select(s => s.Weight).ToArray());
 
         // The original circle and a subsequent run with the original set remain valid.
         AssertCycle(firstCircle, [(a, 1), (b, 2), (c, 3)]);
-        AssertCycle(new FullyFragmentedTestScenarioCircle<int>(first), [(a, 1), (b, 2), (c, 3)]);
+        AssertCycle(new WeightedScenarioSchedule<int>(first), [(a, 1), (b, 2), (c, 3)]);
     }
 
     [Fact]
     public void Single_scenario_keeps_its_configured_weight()
     {
         var scenario = new TestScenario<int>("A", 4, _ => Task.CompletedTask);
-        var circle = new FullyFragmentedTestScenarioCircle<int>([scenario]);
+        var circle = new WeightedScenarioSchedule<int>([scenario]);
         Assert.Same(scenario, circle.GetIterator().Next());
         Assert.Equal(4, scenario.Weight);
-        Assert.Equal(4, scenario.OriginalWeight);
+        Assert.Equal(4, scenario.Weight);
     }
 
-    private static void AssertCycle(FullyFragmentedTestScenarioCircle<int> circle,
+    private static void AssertCycle(WeightedScenarioSchedule<int> circle,
         (TestScenario<int> Scenario, int Count)[] expected)
     {
         var iterator = circle.GetIterator();

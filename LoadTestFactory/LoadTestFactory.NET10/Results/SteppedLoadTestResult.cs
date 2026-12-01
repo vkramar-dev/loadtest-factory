@@ -21,10 +21,10 @@ public sealed class SteppedLoadTestResult
     public IReadOnlyList<GCPause> GcPauses { get; init; } = [];
 
     /// <summary>Gets the maximum number of concurrent workers.</summary>
-    public int ParallelAmount { get; init; }
+    public int WorkerCount { get; init; }
 
     /// <summary>Gets the configured number of load steps.</summary>
-    public int StepAmount { get; init; }
+    public int StepCount { get; init; }
 
     /// <summary>Gets the initial warm-up duration.</summary>
     public TimeSpan WarmupDuration { get; init; }
@@ -56,11 +56,11 @@ public sealed class SteppedLoadTestResult
         sb.AppendLine(new string('-', 60));
         sb.AppendLine("STEPPED LOAD TEST RESULTS:");
         sb.AppendLine(new string('-', 60));
-        sb.AppendLine($"Maximum workers: {ParallelAmount:N0} | Steps: {StepAmount:N0} | Duration: {MeasurementDuration.TotalSeconds:N0} sec");
+        sb.AppendLine($"Maximum workers: {WorkerCount:N0} | Steps: {StepCount:N0} | Duration: {MeasurementDuration.TotalSeconds:N0} sec");
 
         if (Steps.Count > 0)
             AppendStatistics(sb, "OVERALL (latency in ms)",
-                Steps.Select(step => (step.ParallelAmount, step.OverallStatistics)), true);
+                Steps.Select(step => (step.WorkerCount, step.OverallStatistics)), true);
 
         // Every step has the same scenario definitions in the same order.
         // Use the index rather than the name, so duplicate names do not merge.
@@ -71,7 +71,7 @@ public sealed class SteppedLoadTestResult
                 var scenario = Steps[0].Scenarios[i];
                 int index = i;
                 AppendStatistics(sb, $"SCENARIO: {scenario.Name} (weight: {scenario.Weight}, latency in ms)",
-                    Steps.Select(step => (step.ParallelAmount, step.Scenarios[index].Statistics)), false);
+                    Steps.Select(step => (step.WorkerCount, step.Scenarios[index].Statistics)), false);
             }
         }
 
@@ -80,7 +80,7 @@ public sealed class SteppedLoadTestResult
             .Select(c => c.Name).Distinct(StringComparer.Ordinal).OrderBy(n => n, StringComparer.Ordinal))
         {
             AppendStatistics(sb, $"MEASURED CALL: {name} (latency in ms)",
-                Steps.Select(step => (step.ParallelAmount, step.MeasuredCalls.FirstOrDefault(c => c.Name == name)?.Statistics)), false);
+                Steps.Select(step => (step.WorkerCount, step.MeasuredCalls.FirstOrDefault(c => c.Name == name)?.Statistics)), false);
         }
 
         bool hasErrors = false;
@@ -94,7 +94,7 @@ public sealed class SteppedLoadTestResult
                     sb.AppendLine("ERRORS BY STEP");
                     hasErrors = true;
                 }
-                sb.AppendLine($"  {step.ParallelAmount:N0} workers | {kind}: {name}{phase}: {error.ExceptionType} ({error.Count:N0})");
+                sb.AppendLine($"  {step.WorkerCount:N0} workers | {kind}: {name}{phase}: {error.ExceptionType} ({error.Count:N0})");
             }
             foreach (var scenario in step.Scenarios)
             {

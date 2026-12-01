@@ -66,7 +66,7 @@ internal static class MetricsProcessor
             cancellationToken.ThrowIfCancellationRequested();
             // ResultType indexes are local to the collector; never resolve them
             // through another worker's list.
-            IReadOnlyList<string> errorTypes = collector.ResultTypes;
+            IReadOnlyList<string> errorTypes = collector.ResultTypeNames;
 
             foreach (string path in collector.GetCompletedSegmentFiles())
             {
@@ -119,19 +119,19 @@ internal static class MetricsProcessor
     internal static async Task<LoadTestStepResult[]> ProcessSteppedAsync<T>(
         MetricsCollector[] collectors, TestScenario<T>[] scenarios,
         long measurementStart, long measurementEnd, int durationSeconds,
-        int stepAmount, int parallelAmount, DateTimeOffset startedAtUtc,
+        int stepCount, int workerCount, DateTimeOffset startedAtUtc,
         CancellationToken cancellationToken, ConsoleStageProgress progress = null)
     {
-        int stepSeconds = durationSeconds / stepAmount;
-        int stepWorkers = parallelAmount / stepAmount;
+        int stepSeconds = durationSeconds / stepCount;
+        int stepWorkers = workerCount / stepCount;
         var calls = MeasuredCall.GetRegisteredCalls();
         var definitions = scenarios.Select(x => (x.Id, x.Name, x.Weight)).ToArray();
-        StepBucket[] steps = new StepBucket[stepAmount];
+        StepBucket[] steps = new StepBucket[stepCount];
         for (int i = 0; i < steps.Length; ++i)
         {
             int offset = i * stepSeconds;
             int duration = i == steps.Length - 1 ? durationSeconds - offset : stepSeconds;
-            int workers = i == steps.Length - 1 ? parallelAmount : (i + 1) * stepWorkers;
+            int workers = i == steps.Length - 1 ? workerCount : (i + 1) * stepWorkers;
             steps[i] = new StepBucket(i + 1, workers, duration, offset,
                 measurementStart, startedAtUtc, definitions, calls);
         }
@@ -141,12 +141,12 @@ internal static class MetricsProcessor
         {
             cancellationToken.ThrowIfCancellationRequested();
             foreach (string path in collector.GetCompletedSegmentFiles())
-                await ReadSegmentAsync(path, buffers, null, collector.ResultTypes,
+                await ReadSegmentAsync(path, buffers, null, collector.ResultTypeNames,
                     measurementStart, measurementEnd, cancellationToken, progress, steps, stepSeconds)
                     .ConfigureAwait(false);
         }
 
-        LoadTestStepResult[] results = new LoadTestStepResult[stepAmount];
+        LoadTestStepResult[] results = new LoadTestStepResult[stepCount];
         for (int i = 0; i < steps.Length; ++i)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -228,7 +228,7 @@ internal static class MetricsProcessor
             }).ToArray();
             return new LoadTestStepResult
             {
-                StepNumber = _number, ParallelAmount = _workers,
+                StepNumber = _number, WorkerCount = _workers,
                 MeasurementDuration = TimeSpan.FromSeconds(_seconds),
                 MeasurementStartedAtUtc = _utc,
                 OverallStatistics = overall.BuildExecutionStatistics(_seconds),

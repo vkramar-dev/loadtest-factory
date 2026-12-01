@@ -1,8 +1,8 @@
 ﻿namespace LoadTestFactory.Fragmentation;
 
-class Item<T>
+internal sealed class ScheduleSlot<T>
 {
-    public Item(TestScenario<T> scenario, int normalizedWeight)
+    public ScheduleSlot(TestScenario<T> scenario, int normalizedWeight)
     {
         Scenario = scenario;
         OriginalCount = normalizedWeight;

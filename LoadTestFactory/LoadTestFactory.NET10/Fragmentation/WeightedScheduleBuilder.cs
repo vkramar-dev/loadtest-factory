@@ -1,17 +1,17 @@
 ﻿namespace LoadTestFactory.Fragmentation;
 
-class ItemFragmentator<T>
+internal sealed class WeightedScheduleBuilder<T>
 {
-    private readonly Item<T>[] _items;
+    private readonly ScheduleSlot<T>[] _items;
 
-    public ItemFragmentator(TestScenario<T>[] scenarios, int divisor)
+    public WeightedScheduleBuilder(TestScenario<T>[] scenarios, int divisor)
     {
-        _items = new Item<T>[scenarios.Length];
+        _items = new ScheduleSlot<T>[scenarios.Length];
         for (int i = 0; i < _items.Length; ++i)
-            _items[i] = new Item<T>(scenarios[i], scenarios[i].Weight / divisor);
+            _items[i] = new ScheduleSlot<T>(scenarios[i], scenarios[i].Weight / divisor);
     }
 
-    public TestScenario<T>[] Fragment()
+    public TestScenario<T>[] Build()
     {
         int allLength = _items.Select(item => item.OriginalCount).Sum();
 
@@ -24,10 +24,10 @@ class ItemFragmentator<T>
 
     private TestScenario<T> SelectNext()
     {
-        Item<T> max = _items[0];
+        ScheduleSlot<T> max = _items[0];
         for (int i = 1; i < _items.Length; ++i)
         {
-            Item<T> it = _items[i];
+            ScheduleSlot<T> it = _items[i];
 
             if (it.Priority > max.Priority)
                 max = _items[i];

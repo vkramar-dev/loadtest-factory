@@ -237,7 +237,7 @@ public class DeterministicStatisticsTests
         {
             collector = new MetricsCollector(0, directory.FullName);
             var scenario = new TestScenario<int>("step", 1, _ => Task.CompletedTask);
-            int callId = GlobalState.IdResolver.GetOrAdd("step-call", _ => GlobalState.NextId());
+            int callId = GlobalState.MeasuredCallIds.GetOrAdd("step-call", _ => GlobalState.AllocateId());
             long origin = Stopwatch.GetTimestamp();
             long frequency = Stopwatch.Frequency;
             const int duration = 13;
@@ -282,8 +282,8 @@ public class DeterministicStatisticsTests
             Assert.Equal(2, result.Length);
             LoadTestStepResult first = result[0];
             LoadTestStepResult second = result[1];
-            Assert.Equal(2, first.ParallelAmount);
-            Assert.Equal(4, second.ParallelAmount);
+            Assert.Equal(2, first.WorkerCount);
+            Assert.Equal(4, second.WorkerCount);
             Assert.Equal(TimeSpan.FromSeconds(6), first.MeasurementDuration);
             Assert.Equal(TimeSpan.FromSeconds(7), second.MeasurementDuration);
             Assert.Equal(startedAtUtc, first.MeasurementStartedAtUtc);
@@ -329,9 +329,8 @@ public class DeterministicStatisticsTests
     [Fact]
     public void Worker_activation_delays_follow_whole_step_groups()
     {
-        Assert.Equal([0, 0, 5, 5, 10, 10, 10], LoadTestContext<int>.GetDelaysForEachParallel(7, 3, 17));
-        Assert.Equal([0, 5], LoadTestContext<int>.GetDelaysForEachParallel(2, 2, 10));
-        Assert.Equal([0, 0, 5, 5], LoadTestContext<int>.GetDelaysForEachParallel(4, 2, 10));
+        Assert.Equal([0, 0, 5, 5, 10, 10, 10], LoadTestContext<int>.BuildWorkerActivationOffsets(7, 3, 17));
+        Assert.Equal([0, 5], LoadTestContext<int>.BuildWorkerActivationOffsets(2, 2, 10));
+        Assert.Equal([0, 0, 5, 5], LoadTestContext<int>.BuildWorkerActivationOffsets(4, 2, 10));
     }
-
 }

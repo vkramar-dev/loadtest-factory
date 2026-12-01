@@ -53,7 +53,7 @@ internal static class GCPauseReporting
                 total += duration;
                 max = Math.Max(max, duration);
             }
-            sb.AppendLine($"{step.StepNumber,6} {step.ParallelAmount,12:N0} {count,10:N0} {total,15:F3} {max,15:F3}");
+            sb.AppendLine($"{step.StepNumber,6} {step.WorkerCount,12:N0} {count,10:N0} {total,15:F3} {max,15:F3}");
             offset += step.Duration;
         }
     }

@@ -71,7 +71,7 @@ static TestScenario<int> CreateScenario(string name, int weight)
 
             //throw new InvalidCastException();
 
-            await MeasuredCall.AsyncRun("test-001", () => Task.Delay(1));
+            await MeasuredCall.RunAsync("test-001", () => Task.Delay(1));
 
             await Task.Delay(0);
             //await Task.CompletedTask;
@@ -85,15 +85,15 @@ static TestScenario<int> CreateScenario2(string name, int weight)
     {
         await Task.Delay(0);
 
-        await MeasuredCall.AsyncRun("test-001", () => Task.Delay(0));
+        await MeasuredCall.RunAsync("test-001", () => Task.Delay(0));
 
-        await MeasuredCall.AsyncRun("test-002", () => Task.Delay(0));
+        await MeasuredCall.RunAsync("test-002", () => Task.Delay(0));
 
-        await MeasuredCall.AsyncRun("test-001", () => Task.Delay(1));
+        await MeasuredCall.RunAsync("test-001", () => Task.Delay(1));
 
         await Task.Delay(0);
 
-        await MeasuredCall.AsyncRun("test-003", () => Task.Delay(0));
+        await MeasuredCall.RunAsync("test-003", () => Task.Delay(0));
         //await Task.CompletedTask;
     }
     );
@@ -107,12 +107,12 @@ static TestScenario<int> CreateScenario3(string name, int weight)
     Task.Run(async () =>
     {
         for (int i = 0; i < 100; i++)
-            await MeasuredCall.AsyncRun("test-001", () => Task.Delay(1));
+            await MeasuredCall.RunAsync("test-001", () => Task.Delay(1));
     }),
     Task.Run(async () =>
     {
         for (int i = 0; i < 100; i++)
-            await MeasuredCall.AsyncRun("test-002", () => Task.CompletedTask);
+            await MeasuredCall.RunAsync("test-002", () => Task.CompletedTask);
     })
 );
     }

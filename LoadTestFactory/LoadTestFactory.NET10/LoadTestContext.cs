@@ -8,11 +8,11 @@ namespace LoadTestFactory;
 
 internal static class GlobalState
 {
-    internal const int MaxWorkerAmount = 3_000_000;
+    internal const int MaxWorkers = 3_000_000;
 
-    internal const int MaxCollectorAmount = 1000;
+    internal const int MaxCollectors = 1000;
 
-    internal readonly static ConcurrentDictionary<string, int> IdResolver = new();
+    internal readonly static ConcurrentDictionary<string, int> MeasuredCallIds = new();
 
     internal static string PathToFolder { get; private set; }
 
@@ -64,14 +64,14 @@ internal static class GlobalState
         PathToFolder = pathToFolder;
     }
 
-    internal static int NextId() => Interlocked.Increment(ref IdCounter);
+    internal static int AllocateId() => Interlocked.Increment(ref IdCounter);
 
     internal static void ReleaseState()
     {
         try
         {
             PathToFolder = null;
-            IdResolver.Clear();
+            MeasuredCallIds.Clear();
         }
         finally
         {
@@ -85,8 +85,8 @@ internal static class GlobalState
 
 internal sealed class LoadTestContext<T>
 {
-    int ParallelAmount;
-    T[] ParallelContexts;
+    int WorkerCount;
+    T[] WorkerContexts;
     int WarmupInSeconds;
     int DurationInSeconds;
     TestScenario<T>[] Scenarios;
@@ -98,7 +98,7 @@ internal sealed class LoadTestContext<T>
     internal LoadTestWarning[] StartupWarning;
     internal TestEnvironment TestEnvironment;
     internal MetricsCollector[] Collectors;
-    internal FullyFragmentedTestScenarioCircle<T> ScenariosCircle;
+    internal WeightedScenarioSchedule<T> ScenarioSchedule;
     internal GCPauseCollector GCPauseCollector;
     internal DateTime ClockAnchorUtc;
     internal LoadTestProgressMonitor ProgressMonitor;
@@ -113,7 +113,7 @@ internal sealed class LoadTestContext<T>
     LoadTestResult Result;
 
     internal LoadTestContext(
-        T[] parallelContexts,
+        T[] workerContexts,
         int warmupInSeconds,
         int durationInSeconds,
         TestScenario<T>[] scenarios,
@@ -122,7 +122,7 @@ internal sealed class LoadTestContext<T>
         bool generateHtmlReport,
         CancellationToken cancellationToken)
     {
-        ParallelContexts = parallelContexts;
+        WorkerContexts = workerContexts;
         WarmupInSeconds = warmupInSeconds;
         DurationInSeconds = durationInSeconds;
         Scenarios = scenarios;
@@ -132,23 +132,23 @@ internal sealed class LoadTestContext<T>
         CancellationToken = cancellationToken;
     }
 
-    internal void InitializeAndStartApp(int? stepAmount = null)
+    internal void InitializeAndStartApp(int? stepCount = null)
     {
-        ValidateParams(ParallelContexts, WarmupInSeconds, DurationInSeconds, Scenarios, WorkingDirectory, stepAmount);
+        ValidateParams(WorkerContexts, WarmupInSeconds, DurationInSeconds, Scenarios, WorkingDirectory, stepCount);
 
-        ParallelAmount = ParallelContexts.Length;
+        WorkerCount = WorkerContexts.Length;
         GlobalState.SetPathToFolder(GetPathToFolder(WorkingDirectory));
 
         TestEnvironment = TestEnvironmentCollector.Capture(GlobalState.PathToFolder);
         StartupWarning = TestEnvironmentCollector.GetStartupWarnings(
-            TestEnvironment, checked(2L * MetricsCollector.Capacity * 24 * Math.Min(ParallelAmount, GlobalState.MaxCollectorAmount)));
+            TestEnvironment, checked(2L * MetricsCollector.Capacity * 24 * Math.Min(WorkerCount, GlobalState.MaxCollectors)));
 
         if (IsConsoleOutput)
         {
             try
             {
-                ConsoleOutput.WriteHeader(ParallelAmount, WarmupInSeconds, DurationInSeconds,
-                    Scenarios.Length, TestEnvironment, StartupWarning, GlobalState.PathToFolder, stepAmount);
+                ConsoleOutput.WriteHeader(WorkerCount, WarmupInSeconds, DurationInSeconds,
+                    Scenarios.Length, TestEnvironment, StartupWarning, GlobalState.PathToFolder, stepCount);
             }
             catch (Exception ex)
             {
@@ -156,27 +156,27 @@ internal sealed class LoadTestContext<T>
             }
         }
 
-        int amount = Math.Min(ParallelAmount, GlobalState.MaxCollectorAmount);
+        int amount = Math.Min(WorkerCount, GlobalState.MaxCollectors);
         Collectors = new MetricsCollector[amount];
         for (int i = 0; i < amount; ++i)
             Collectors[i] = new MetricsCollector(i, GlobalState.PathToFolder);
 
-        ScenariosCircle = new FullyFragmentedTestScenarioCircle<T>(Scenarios);
+        ScenarioSchedule = new WeightedScenarioSchedule<T>(Scenarios);
     }
 
     private void ValidateParams(
-        T[] parallelContexts,
+        T[] workerContexts,
         int warmupInSeconds,
         int durationInSeconds,
         TestScenario<T>[] scenarios,
         string workingDirectory,
-        int? stepAmount)
+        int? stepCount)
     {
         const int MaxDurationInSeconds = 24 * 60 * 60;
 
-        ArgumentNullException.ThrowIfNull(parallelContexts);
-        ArgumentOutOfRangeException.ThrowIfLessThan(parallelContexts.Length, 1, nameof(parallelContexts));
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(parallelContexts.Length, 3_000_000, nameof(parallelContexts));
+        ArgumentNullException.ThrowIfNull(workerContexts);
+        ArgumentOutOfRangeException.ThrowIfLessThan(workerContexts.Length, 1, nameof(workerContexts));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(workerContexts.Length, GlobalState.MaxWorkers, nameof(workerContexts));
 
         ArgumentOutOfRangeException.ThrowIfNegative(warmupInSeconds);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(warmupInSeconds, 60 * 60); // 1 hour
@@ -184,15 +184,15 @@ internal sealed class LoadTestContext<T>
         ArgumentOutOfRangeException.ThrowIfLessThan(durationInSeconds, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(durationInSeconds, MaxDurationInSeconds);
 
-        if (stepAmount.HasValue)
+        if (stepCount.HasValue)
         {
-            ArgumentOutOfRangeException.ThrowIfLessThan(stepAmount.Value, 2, nameof(stepAmount));
-            ArgumentOutOfRangeException.ThrowIfGreaterThan(stepAmount.Value, parallelContexts.Length, nameof(stepAmount));
+            ArgumentOutOfRangeException.ThrowIfLessThan(stepCount.Value, 2, nameof(stepCount));
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(stepCount.Value, workerContexts.Length, nameof(stepCount));
 
-            if (durationInSeconds / stepAmount.Value < 5)
+            if (durationInSeconds / stepCount.Value < 5)
                 throw new ArgumentException("Each load step must last at least 5 seconds.", nameof(durationInSeconds));
 
-            ArgumentOutOfRangeException.ThrowIfGreaterThan(stepAmount.Value, 20, nameof(stepAmount));
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(stepCount.Value, 20, nameof(stepCount));
         }
 
         ArgumentNullException.ThrowIfNull(scenarios);
@@ -374,7 +374,7 @@ internal sealed class LoadTestContext<T>
 
         Result = new LoadTestResult()
         {
-            ParallelAmount = ParallelAmount,
+            WorkerCount = WorkerCount,
             WarmupDuration = TimeSpan.FromSeconds(WarmupInSeconds),
             MeasurementDuration = TimeSpan.FromSeconds(DurationInSeconds),
             ActualOverallDuration = TimeSpan.FromSeconds(
@@ -399,7 +399,7 @@ internal sealed class LoadTestContext<T>
         return Result;
     }
 
-    internal async Task<SteppedLoadTestResult> CompileSteppedLoadTestResult(int stepAmount)
+    internal async Task<SteppedLoadTestResult> CompileSteppedLoadTestResult(int stepCount)
     {
         long metricsStartedAt = Stopwatch.GetTimestamp();
         ConsoleStageProgress progress = TryStartProcessingStage();
@@ -410,7 +410,7 @@ internal sealed class LoadTestContext<T>
         {
             steps = await MetricsProcessor.ProcessSteppedAsync(Collectors, Scenarios,
                 MeasurementStartTimestamp, MeasurementEndTimestamp, DurationInSeconds,
-                stepAmount, ParallelAmount, startedAt, CancellationToken, progress);
+                stepCount, WorkerCount, startedAt, CancellationToken, progress);
             processingDuration = Stopwatch.GetElapsedTime(metricsStartedAt);
         }
         finally
@@ -425,8 +425,8 @@ internal sealed class LoadTestContext<T>
 
         return new SteppedLoadTestResult
         {
-            ParallelAmount = ParallelAmount,
-            StepAmount = stepAmount,
+            WorkerCount = WorkerCount,
+            StepCount = stepCount,
             WarmupDuration = TimeSpan.FromSeconds(WarmupInSeconds),
             MeasurementDuration = TimeSpan.FromSeconds(DurationInSeconds),
             ActualOverallDuration = Stopwatch.GetElapsedTime(OverallStartedAt),
@@ -553,19 +553,19 @@ internal sealed class LoadTestContext<T>
         }
     }
 
-    internal static int[] GetDelaysForEachParallel(
-        int parallelAmount, int stepAmount, int testDurationInSeconds)
+    internal static int[] BuildWorkerActivationOffsets(
+        int workerCount, int stepCount, int testDurationInSeconds)
     {
-        int[] delays = new int[parallelAmount];
+        int[] delays = new int[workerCount];
 
-        int oneStep = parallelAmount / stepAmount;
-        int oneStepSeconds = testDurationInSeconds / stepAmount;
+        int oneStep = workerCount / stepCount;
+        int oneStepSeconds = testDurationInSeconds / stepCount;
 
-        for (int step = 0, delay = 0; step < stepAmount; ++step, delay += oneStepSeconds)
+        for (int step = 0, delay = 0; step < stepCount; ++step, delay += oneStepSeconds)
         {
             int start = step * oneStep;
-            int end = step == stepAmount - 1
-                ? parallelAmount
+            int end = step == stepCount - 1
+                ? workerCount
                 : start + oneStep;
 
             for (int j = start; j < end; ++j)

@@ -112,10 +112,10 @@ public class MeasuredCallReportTests
         {
             var scenario = new TestScenario<int>("same", 4, async _ =>
             {
-                await MeasuredCall.AsyncRun("same", () => Task.Delay(5));
+                await MeasuredCall.RunAsync("same", () => Task.Delay(5));
                 try
                 {
-                    await MeasuredCall.AsyncRun("failed", () => Task.FromException(new InvalidOperationException()));
+                    await MeasuredCall.RunAsync("failed", () => Task.FromException(new InvalidOperationException()));
                 }
                 catch (InvalidOperationException) { }
             });

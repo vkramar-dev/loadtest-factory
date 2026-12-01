@@ -7,7 +7,7 @@ public static class LoadTestRunner
     public static event EventHandler<LoadTestProgressEventArgs> ProgressChanged;
 
     public static Task<LoadTestResult> RunAsync(
-        int parallelAmount,
+        int workerCount,
         int warmupInSeconds,
         int durationInSeconds,
         TestHandler<int> scenario,
@@ -16,11 +16,11 @@ public static class LoadTestRunner
         bool generateHtmlReport = true,
         CancellationToken cancellationToken = default)
     {
-        ArgumentOutOfRangeException.ThrowIfLessThan(parallelAmount, 1);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(parallelAmount, GlobalState.MaxWorkerAmount);
+        ArgumentOutOfRangeException.ThrowIfLessThan(workerCount, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(workerCount, GlobalState.MaxWorkers);
 
         return LoadTestRunner.RunAsync(
-            Enumerable.Range(0, parallelAmount).ToArray(),
+            Enumerable.Range(0, workerCount).ToArray(),
             warmupInSeconds,
             durationInSeconds,
             new TestScenario<int>[] { new TestScenario<int>("Test Scenario", 1, scenario) },
@@ -31,7 +31,7 @@ public static class LoadTestRunner
     }
 
     public static async Task<LoadTestResult> RunAsync<T>(
-        T[] parallelContexts,
+        T[] workerContexts,
         int warmupInSeconds,
         int durationInSeconds,
         TestScenario<T>[] scenarios,
@@ -46,7 +46,7 @@ public static class LoadTestRunner
 
         try
         {
-            ctx = new LoadTestContext<T>(parallelContexts, warmupInSeconds, durationInSeconds,
+            ctx = new LoadTestContext<T>(workerContexts, warmupInSeconds, durationInSeconds,
                 scenarios, workingDirectory, consoleOutput, generateHtmlReport, cancellationToken);
 
             ctx.InitializeAndStartApp();
@@ -61,14 +61,14 @@ public static class LoadTestRunner
 
             ParallelOptions options = new()
             {
-                MaxDegreeOfParallelism = parallelContexts.Length,
+                MaxDegreeOfParallelism = workerContexts.Length,
                 CancellationToken = cancellationToken,
             };
 
-            await Parallel.ForAsync<int>(0, parallelContexts.Length, options, async (i, ct) =>
+            await Parallel.ForAsync<int>(0, workerContexts.Length, options, async (i, ct) =>
             {
-                T context = parallelContexts[i];
-                var iterator = ctx.ScenariosCircle.GetIterator();
+                T context = workerContexts[i];
+                var iterator = ctx.ScenarioSchedule.GetIterator();
 
                 while (!ct.IsCancellationRequested)
                 {
@@ -79,7 +79,7 @@ public static class LoadTestRunner
                     await scenario.ExecuteSafeAsync(context);
                 }
 
-                MetricsCollector currentCollector = ctx.Collectors[i % GlobalState.MaxCollectorAmount];
+                MetricsCollector currentCollector = ctx.Collectors[i % GlobalState.MaxCollectors];
                 MetricsCollector.Current.Value = currentCollector;
 
                 while (!ct.IsCancellationRequested)
@@ -130,10 +130,10 @@ public static class LoadTestRunner
     }
 
     public static async Task<SteppedLoadTestResult> RunSteppedLoadAsync<T>(
-        T[] parallelContexts,
+        T[] workerContexts,
         int warmupInSeconds,
         int durationInSeconds,
-        int stepAmount,
+        int stepCount,
         TestScenario<T>[] scenarios,
         string workingDirectory = null,
         bool consoleOutput = true,
@@ -146,10 +146,10 @@ public static class LoadTestRunner
 
         try
         {
-            ctx = new LoadTestContext<T>(parallelContexts, warmupInSeconds, durationInSeconds,
+            ctx = new LoadTestContext<T>(workerContexts, warmupInSeconds, durationInSeconds,
                 scenarios, workingDirectory, consoleOutput, generateHtmlReport, cancellationToken);
 
-            ctx.InitializeAndStartApp(stepAmount);
+            ctx.InitializeAndStartApp(stepCount);
 
             ctx.StartMonitoringGC();
 
@@ -159,19 +159,19 @@ public static class LoadTestRunner
 
             ctx.StartProgressMonitor();
 
-            int[] delays = LoadTestContext<T>.GetDelaysForEachParallel(
-                parallelContexts.Length, stepAmount, durationInSeconds);
+            int[] delays = LoadTestContext<T>.BuildWorkerActivationOffsets(
+                workerContexts.Length, stepCount, durationInSeconds);
 
             ParallelOptions options = new()
             {
-                MaxDegreeOfParallelism = parallelContexts.Length,
+                MaxDegreeOfParallelism = workerContexts.Length,
                 CancellationToken = cancellationToken,
             };
 
-            await Parallel.ForAsync<int>(0, parallelContexts.Length, options, async (i, ct) =>
+            await Parallel.ForAsync<int>(0, workerContexts.Length, options, async (i, ct) =>
             {
-                T context = parallelContexts[i];
-                var iterator = ctx.ScenariosCircle.GetIterator();
+                T context = workerContexts[i];
+                var iterator = ctx.ScenarioSchedule.GetIterator();
 
                 while (!ct.IsCancellationRequested)
                 {
@@ -182,7 +182,7 @@ public static class LoadTestRunner
                     await scenario.ExecuteSafeAsync(context);
                 }
 
-                MetricsCollector currentCollector = ctx.Collectors[i % GlobalState.MaxCollectorAmount];
+                MetricsCollector currentCollector = ctx.Collectors[i % GlobalState.MaxCollectors];
                 MetricsCollector.Current.Value = currentCollector;
 
                 long activationTimestamp = measurementStartTimestamp + delays[i] * Stopwatch.Frequency;
@@ -215,7 +215,7 @@ public static class LoadTestRunner
 
             await ctx.CompleteCollectors();
 
-            SteppedLoadTestResult result = await ctx.CompileSteppedLoadTestResult(stepAmount);
+            SteppedLoadTestResult result = await ctx.CompileSteppedLoadTestResult(stepCount);
             ctx.WriteResultIntoConsole(result);
             ctx.SaveReportResult(result);
             return result;

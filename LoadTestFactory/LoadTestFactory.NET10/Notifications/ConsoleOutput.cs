@@ -24,7 +24,7 @@ internal static class ConsoleOutput
     ];
 
     internal static void WriteHeader(int workers, int warmupSeconds, int durationSeconds,
-        int scenarios, TestEnvironment environment, IReadOnlyList<LoadTestWarning> warnings, string pathToFolder, int? stepAmount = null)
+        int scenarios, TestEnvironment environment, IReadOnlyList<LoadTestWarning> warnings, string pathToFolder, int? stepCount = null)
     {
         try
         {
@@ -79,8 +79,8 @@ internal static class ConsoleOutput
             WriteMetric("Scenarios:", scenarios.ToString("N0"));
             WriteMetric("Warmup:", $"{warmupSeconds} seconds");
             WriteMetric("Measurement:", $"{durationSeconds} seconds");
-            WriteMetric("Test type:", stepAmount.HasValue ? "Stepped Load" : "Constant Load");
-            if (stepAmount is int count)
+            WriteMetric("Test type:", stepCount.HasValue ? "Stepped Load" : "Constant Load");
+            if (stepCount is int count)
             {
                 WriteMetric("Steps:", count.ToString("N0"));
                 WriteMetric("Step duration:", $"{durationSeconds / count} seconds (+ remainder on last step)");
