@@ -10,9 +10,9 @@ public class ScenarioErrorTests
         using var run = new TestRun();
         const string call = "shared-call";
         var successful = new TestScenario<int>("successful", 1,
-            _ => MeasuredCall.AsyncRun(call, () => Task.CompletedTask));
+            async _ => await MeasuredCall.AsyncRun(call, () => Task.CompletedTask));
         var failing = new TestScenario<int>("failing", 1,
-            _ => MeasuredCall.AsyncRun(call, () => throw new ApplicationException()));
+            async _ => await MeasuredCall.AsyncRun(call, () => throw new ApplicationException()));
 
         await successful.ExecuteMeasuredAsync(0, run.Collector, long.MaxValue);
         await failing.ExecuteMeasuredAsync(0, run.Collector, long.MaxValue);

@@ -231,7 +231,8 @@ public class MeasurementAccuracyTests
             await MeasuredCall.AsyncRun("after-await", () => Task.CompletedTask);
             await Task.Delay(1).ConfigureAwait(false);
             await MeasuredCall.AsyncRun("after-configure-await", () => Task.CompletedTask);
-            await Task.Run(() => MeasuredCall.AsyncRun("inside-task-run", () => Task.CompletedTask));
+            await Task.Run(async () =>
+                await MeasuredCall.AsyncRun("inside-task-run", () => Task.CompletedTask));
             Interlocked.Increment(ref scenarios);
         });
 

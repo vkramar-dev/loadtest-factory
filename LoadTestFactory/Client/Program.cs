@@ -36,7 +36,7 @@ int gen1Start = GC.CollectionCount(1);
 int gen2Start = GC.CollectionCount(2);
 
 LoadTestResult result = await LoadTestRunner.RunAsync(
-    Enumerable.Range(0, 1000).ToArray(), 30, 100, tests);
+    Enumerable.Range(0, 100_000).ToArray(), 30, 200, tests);
 
 //SteppedLoadTestResult result = await LoadTestRunner.RunSteppedLoadAsync(
 //    Enumerable.Range(0, 1_000_000).ToArray(), 60, 200, 10, tests);

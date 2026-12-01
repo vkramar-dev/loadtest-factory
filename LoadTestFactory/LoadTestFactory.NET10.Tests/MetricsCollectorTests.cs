@@ -14,6 +14,7 @@ public class MetricsCollectorTests
         run.Collector.Complete();
         string file = Assert.Single(run.Collector.GetCompletedSegmentFiles());
         Assert.Equal(24, new FileInfo(file).Length);
+        Assert.Equal(1L, run.Collector.CompletedMeasurementCount);
         run.Collector.Complete();
         Assert.Equal(file, Assert.Single(run.Collector.GetCompletedSegmentFiles()));
         Assert.Throws<InvalidOperationException>(() => run.Collector.AddMeasurement(ref sample));
@@ -29,6 +30,7 @@ public class MetricsCollectorTests
         using var run = new TestRun();
         run.Collector.Complete();
         Assert.Empty(run.Collector.GetCompletedSegmentFiles());
+        Assert.Equal(0L, run.Collector.CompletedMeasurementCount);
     }
 
     [Fact]
