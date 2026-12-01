@@ -190,6 +190,30 @@ public sealed class LoadTestResult
             sb.AppendLine($"  {name}{phase}: {error.ExceptionType} ({error.Count:N0})");
         }
 
+        bool hasCallErrors = false;
+        foreach (MeasuredCallResult call in MeasuredCalls ?? [])
+        {
+            if (call == null)
+                continue;
+
+            foreach (ErrorStatistics error in call.Statistics?.Errors ?? [])
+                AppendCallError(call.Name, error, false);
+            foreach (ErrorStatistics error in call.CompletionTail?.Errors ?? [])
+                AppendCallError(call.Name, error, true);
+        }
+
+        void AppendCallError(string name, ErrorStatistics error, bool isTail)
+        {
+            if (!hasCallErrors)
+            {
+                sb.AppendLine();
+                sb.AppendLine("ERRORS BY MEASURED CALL");
+                hasCallErrors = true;
+            }
+            string phase = isTail ? " (completion tail)" : string.Empty;
+            sb.AppendLine($"  {name}{phase}: {error.ExceptionType} ({error.Count:N0})");
+        }
+
         long gcPauseCount = GcPauses?.Count ?? 0;
         EngineDiagnostics engine = Engine ?? new();
         bool showDiagnostics = gcPauseCount > 0 ||

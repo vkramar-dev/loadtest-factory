@@ -66,7 +66,7 @@ unsafe internal sealed class MetricsCollector : IDisposable
         int errorCode = 0;
         lock (_lock)
         {
-            for (int i = 1; i < ResultTypes.Count; ++i)
+            for (int i = 1, count = ResultTypes.Count; i < count; ++i)
             {
                 if (ResultTypes[i] == error)
                 {
@@ -164,6 +164,10 @@ unsafe internal sealed class MetricsCollector : IDisposable
     internal long BufferBlockingTicks => _bufferBlockingTicks;
     internal long MaxBufferBlockingTicks => _maxBufferBlockingTicks;
 
+    // Final count of all persisted records, including measured calls and tail.
+    // Calculated once at completion; no additional work on the hot path.
+    internal long CompletedMeasurementCount { get; private set; }
+
     // Explicit business operation: preserve the last partially-filled buffer.
     // Called after all workers stop, and before MetricsProcessor / Dispose.
     internal void Complete()
@@ -174,6 +178,8 @@ unsafe internal sealed class MetricsCollector : IDisposable
         // Previous full segment must be fully written before the final segment
         // becomes visible to the processing stage.
         _AllocNewMemory.GetAwaiter().GetResult();
+
+        long measurementCount = (long)_MeasurementSegmentCounter * Capacity + _index;
 
         if (_index > 0)
         {
@@ -192,6 +198,7 @@ unsafe internal sealed class MetricsCollector : IDisposable
             _index = 0;
         }
 
+        CompletedMeasurementCount = measurementCount;
         _completed = true;
     }
 

@@ -24,7 +24,10 @@ internal static class GCPauseReporting
         foreach (var pause in pauses.OrderBy(p => p.StartTime).Take(ConsoleLimit))
             sb.AppendLine($"{pause.StartTime.TotalSeconds,15:F6} {pause.EndTime.TotalSeconds,15:F6} {pause.Duration.TotalMilliseconds,16:F3}");
         if (pauses.Count > ConsoleLimit)
+        {
+            sb.AppendLine($"{"...",15} {"...",15} {"...",16}");
             sb.AppendLine($"Showing first {ConsoleLimit} of {pauses.Count:N0} pauses. Full list: HTML report or GcPauses.");
+        }
     }
 
     internal static void AppendStepSummary(StringBuilder sb, SteppedLoadTestResult result)
