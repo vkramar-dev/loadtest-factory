@@ -34,12 +34,12 @@ internal static class GCPauseReporting
     {
         if (result.GcPauses == null || result.GcPauses.Count == 0) return;
         sb.AppendLine();
-        sb.AppendLine("GC PAUSES BY STEP (stable windows only; overlaps clipped)");
+        sb.AppendLine("GC PAUSES BY STEP (overlaps clipped)");
         sb.AppendLine($"{"Step",6} {"Workers",12} {"Pauses",10} {"Total (ms)",15} {"Max (ms)",15}");
         TimeSpan offset = TimeSpan.Zero;
         foreach (var step in result.Steps)
         {
-            TimeSpan start = offset + step.StabilizationDuration;
+            TimeSpan start = offset;
             TimeSpan end = start + step.MeasurementDuration;
             int count = 0;
             double total = 0, max = 0;

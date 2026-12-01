@@ -23,6 +23,7 @@ public class SteppedReportTests
                 workingDirectory: directory.FullName, consoleOutput: generateHtmlReport,
                 generateHtmlReport: generateHtmlReport);
             Assert.Equal(2, result.Steps.Count);
+            Assert.All(result.Steps, step => Assert.Equal(TimeSpan.FromSeconds(5), step.MeasurementDuration));
             Assert.All(result.Steps, step => Assert.True(step.OverallStatistics.TotalCount > 0));
             if (!generateHtmlReport)
             {
@@ -33,7 +34,6 @@ public class SteppedReportTests
 
             long measurements = result.Steps.Sum(step =>
                 step.OverallStatistics.TotalCount + step.CompletionTail.TotalCount +
-                step.StabilizationScenarioCount + step.StabilizationMeasuredCallCount +
                 step.MeasuredCalls.Sum(call => call.Statistics.TotalCount + call.CompletionTail.TotalCount));
             Assert.Contains("[Processing ]", captured.ToString());
             Assert.Contains($"{measurements:N0} / {measurements:N0} ({100.0:F2}%)", captured.ToString());
@@ -49,7 +49,6 @@ public class SteppedReportTests
                 var item = steps[i];
                 Assert.Equal(actual.ParallelAmount, item.GetProperty("workers").GetInt32());
                 Assert.Equal(actual.MeasurementDuration.TotalSeconds, item.GetProperty("measurementSeconds").GetDouble());
-                Assert.Equal(actual.StabilizationScenarioCount, item.GetProperty("stabilizationScenarios").GetInt64());
                 Assert.Equal(actual.OverallStatistics.TotalCount, item.GetProperty("overall").GetProperty("count").GetInt64());
                 Assert.Equal(actual.OverallStatistics.Throughput.Mean, item.GetProperty("overall").GetProperty("meanRps").GetDouble());
                 Assert.Equal(actual.CompletionTail.TotalCount, item.GetProperty("tail").GetProperty("count").GetInt64());
@@ -66,14 +65,14 @@ public class SteppedReportTests
     }
 
     [Fact]
-    public void Empty_windows_and_partial_timeline_buckets_are_preserved()
+    public void Empty_windows_and_full_second_timeline_buckets_are_preserved()
     {
         var result = new SteppedLoadTestResult
         {
             Steps = [new LoadTestStepResult
             {
                 StepNumber = 1,
-                MeasurementDuration = TimeSpan.FromSeconds(4.8),
+                MeasurementDuration = TimeSpan.FromSeconds(5),
                 OverallStatistics = new ExecutionStatistics
                 {
                     TotalCount = 8,
@@ -87,8 +86,8 @@ public class SteppedReportTests
         using var json = ReadData(HtmlReportGenerator.Generate(result));
         var steps = json.RootElement.GetProperty("steps");
         var lastBucket = steps[0].GetProperty("timeline")[4];
-        Assert.Equal(4.8, lastBucket.GetProperty("to").GetDouble());
-        Assert.Equal(10, lastBucket.GetProperty("rps").GetDouble(), 8);
+        Assert.Equal(5d, lastBucket.GetProperty("to").GetDouble());
+        Assert.Equal(8d, lastBucket.GetProperty("rps").GetDouble());
         Assert.Equal(JsonValueKind.Null, steps[1].GetProperty("overall").GetProperty("latency").GetProperty("p95Ns").ValueKind);
     }
 
@@ -101,18 +100,16 @@ public class SteppedReportTests
             Steps = [new LoadTestStepResult
             {
                 Scenarios = [new ScenarioResult { Name = "same", Statistics = new ExecutionStatistics { Errors = [error] } }],
-                MeasuredCalls = [new MeasuredCallResult { Name = "same", CompletionTail = new CompletionTailStatistics { Errors = [error] } }],
-                StabilizationErrors = [new LoadStepError { Name = "same", IsMeasuredCall = true, Error = error }]
+                MeasuredCalls = [new MeasuredCallResult { Name = "same", CompletionTail = new CompletionTailStatistics { Errors = [error] } }]
             }]
         };
         using var json = ReadData(HtmlReportGenerator.Generate(result));
         var errors = json.RootElement.GetProperty("steps")[0].GetProperty("errors");
-        Assert.Equal(3, errors.GetArrayLength());
+        Assert.Equal(2, errors.GetArrayLength());
         Assert.Equal("Scenario", errors[0].GetProperty("kind").GetString());
         Assert.Equal("Measurement", errors[0].GetProperty("phase").GetString());
         Assert.Equal("Measured call", errors[1].GetProperty("kind").GetString());
         Assert.Equal("Completion tail", errors[1].GetProperty("phase").GetString());
-        Assert.Equal("Stabilization", errors[2].GetProperty("phase").GetString());
     }
 
     [Theory]

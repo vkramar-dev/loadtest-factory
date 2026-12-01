@@ -240,7 +240,7 @@ public class DeterministicStatisticsTests
             int callId = GlobalState.IdResolver.GetOrAdd("step-call", _ => GlobalState.NextId());
             long origin = Stopwatch.GetTimestamp();
             long frequency = Stopwatch.Frequency;
-            const int duration = 12;
+            const int duration = 13;
             const int steps = 2;
             const int parallel = 4;
 
@@ -259,52 +259,59 @@ public class DeterministicStatisticsTests
                 collector.AddMeasurement(ref sample);
             }
 
-            long stabilization = 6L * frequency / 5;
-            AddScenario(stabilization - 1, 100, "DuringStabilization");
-            AddScenario(stabilization, 100);
+            AddScenario(0, 100, "EarlyStepError");
+            AddScenario(frequency, 100);
             AddScenario(3 * frequency, 100);
             AddScenario(6 * frequency - 1000, 500);
             AddScenario(6 * frequency - 10, 100);
-            AddCall(3 * frequency, 50);
+            AddCall(0, 50);
 
             long step1 = 6 * frequency;
-            long step1Stable = step1 + stabilization;
             AddScenario(step1, 100);
-            AddScenario(step1Stable, 100);
+            AddScenario(step1 + frequency, 100);
             AddScenario(9 * frequency, 100);
-            AddScenario(12 * frequency - 100, 50);
-            AddCall(9 * frequency, 50);
+            AddScenario(13 * frequency - 100, 50);
+            AddCall(step1, 50);
 
             collector.Complete();
+            DateTimeOffset startedAtUtc = DateTimeOffset.UtcNow;
             LoadTestStepResult[] result = await MetricsProcessor.ProcessSteppedAsync(
                 [collector], [scenario], origin, origin + duration * frequency,
-                duration, steps, parallel, DateTimeOffset.UtcNow, CancellationToken.None);
+                duration, steps, parallel, startedAtUtc, CancellationToken.None);
 
             Assert.Equal(2, result.Length);
             LoadTestStepResult first = result[0];
             LoadTestStepResult second = result[1];
             Assert.Equal(2, first.ParallelAmount);
             Assert.Equal(4, second.ParallelAmount);
-            Assert.InRange(first.StabilizationDuration.TotalSeconds, 1.19, 1.21);
-            Assert.InRange(first.MeasurementDuration.TotalSeconds, 4.79, 4.81);
+            Assert.Equal(TimeSpan.FromSeconds(6), first.MeasurementDuration);
+            Assert.Equal(TimeSpan.FromSeconds(7), second.MeasurementDuration);
+            Assert.Equal(startedAtUtc, first.MeasurementStartedAtUtc);
+            Assert.Equal(startedAtUtc.AddSeconds(6), second.MeasurementStartedAtUtc);
 
-            Assert.Equal(3L, first.OverallStatistics.TotalCount);
-            Assert.Equal(0L, first.OverallStatistics.FailedCount);
-            Assert.Empty(first.OverallStatistics.Errors);
+            Assert.Equal(4L, first.OverallStatistics.TotalCount);
+            Assert.Equal(1L, first.OverallStatistics.FailedCount);
+            Assert.Equal("EarlyStepError", Assert.Single(first.OverallStatistics.Errors).ExceptionType);
             Assert.Equal(1L, first.CompletionTail.TotalCount);
-            Assert.Equal(1L, first.StabilizationScenarioCount);
-            Assert.Equal(0L, first.StabilizationMeasuredCallCount);
-            Assert.Equal("DuringStabilization", Assert.Single(first.StabilizationErrors).Error.ExceptionType);
             Assert.Equal(1L, IndependentSupport.Accounted(Assert.Single(first.MeasuredCalls)));
 
-            Assert.Equal(3L, second.OverallStatistics.TotalCount);
+            Assert.Equal(4L, second.OverallStatistics.TotalCount);
             Assert.Equal(0L, second.CompletionTail.TotalCount);
-            Assert.Equal(1L, second.StabilizationScenarioCount);
             Assert.Equal(1L, IndependentSupport.Accounted(Assert.Single(second.MeasuredCalls)));
 
-            long scenarios = first.OverallStatistics.TotalCount + first.CompletionTail.TotalCount + first.StabilizationScenarioCount
-                + second.OverallStatistics.TotalCount + second.CompletionTail.TotalCount + second.StabilizationScenarioCount;
-            long calls = result.Sum(step => step.MeasuredCalls.Sum(IndependentSupport.Accounted) + step.StabilizationMeasuredCallCount);
+            Assert.Equal(6, first.OverallStatistics.Timeline.Count);
+            Assert.Equal(7, second.OverallStatistics.Timeline.Count);
+            Assert.Equal(1L, first.OverallStatistics.Timeline[0].FailedCount);
+            Assert.Equal(1L, second.OverallStatistics.Timeline[0].TotalCount);
+            Assert.Equal(1d, first.OverallStatistics.Throughput.Peak);
+            Assert.Equal(1d, second.OverallStatistics.Throughput.Peak);
+            Assert.Equal(0d, first.OverallStatistics.Throughput.Min);
+            Assert.Equal(0d, second.OverallStatistics.Throughput.Min);
+            Assert.Equal(4d / 6, first.OverallStatistics.Throughput.Mean);
+            Assert.Equal(4d / 7, second.OverallStatistics.Throughput.Mean);
+
+            long scenarios = result.Sum(step => step.OverallStatistics.TotalCount + step.CompletionTail.TotalCount);
+            long calls = result.Sum(step => step.MeasuredCalls.Sum(IndependentSupport.Accounted));
             Assert.Equal(9L, scenarios);
             Assert.Equal(2L, calls);
             Assert.Equal(scenarios + calls, collector.CompletedMeasurementCount);

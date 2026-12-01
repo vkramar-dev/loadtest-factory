@@ -29,10 +29,7 @@ public sealed class SteppedLoadTestResult
     /// <summary>Gets the initial warm-up duration.</summary>
     public TimeSpan WarmupDuration { get; init; }
 
-    /// <summary>
-    /// Gets the total duration of all load steps,
-    /// including stabilization intervals.
-    /// </summary>
+    /// <summary>Gets the total measurement duration of all load steps.</summary>
     public TimeSpan MeasurementDuration { get; init; }
 
     /// <summary>Gets the entire test execution duration.</summary>
@@ -109,8 +106,6 @@ public sealed class SteppedLoadTestResult
                 foreach (var error in call.Statistics.Errors) AppendError("Call", call.Name, "", error);
                 foreach (var error in call.CompletionTail.Errors) AppendError("Call", call.Name, " (completion tail)", error);
             }
-            foreach (var item in step.StabilizationErrors)
-                AppendError(item.IsMeasuredCall ? "Call" : "Scenario", item.Name, " (stabilization)", item.Error);
         }
 
         if (GcPauses.Count > 0 || Engine.BufferBlockingCount > 0)

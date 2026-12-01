@@ -159,14 +159,10 @@ internal static class MetricsProcessor
     private sealed class StepBucket
     {
         private readonly int _number, _workers, _seconds;
-        private readonly double _stabilizationSeconds, _measurementSeconds;
-        private readonly long _stepStart;
         private readonly long _start, _end;
         private readonly DateTimeOffset _utc;
         private readonly Dictionary<int, ScenarioAccumulator> _byId = new();
         private readonly ScenarioAccumulator[] _scenarios, _calls;
-        private readonly Dictionary<int, StatisticsAccumulator> _stabilizationErrors = new();
-        private long _excludedScenarios, _excludedCalls;
 
         internal StepBucket(int number, int workers, int duration, int offset,
             long origin, DateTimeOffset utc,
@@ -175,14 +171,10 @@ internal static class MetricsProcessor
         {
             _number = number;
             _workers = workers;
-            _stepStart = origin + (long)offset * Stopwatch.Frequency;
-            long stabilizationTicks = (long)duration * Stopwatch.Frequency / 5;
-            _start = _stepStart + stabilizationTicks;
-            _end = _stepStart + (long)duration * Stopwatch.Frequency;
-            _stabilizationSeconds = stabilizationTicks / (double)Stopwatch.Frequency;
-            _measurementSeconds = (_end - _start) / (double)Stopwatch.Frequency;
-            _seconds = (int)((_end - _start + Stopwatch.Frequency - 1) / Stopwatch.Frequency);
-            _utc = utc.AddSeconds(offset + _stabilizationSeconds);
+            _seconds = duration;
+            _start = origin + (long)offset * Stopwatch.Frequency;
+            _end = _start + (long)duration * Stopwatch.Frequency;
+            _utc = utc.AddSeconds(offset);
             _scenarios = new ScenarioAccumulator[scenarios.Length];
             _calls = new ScenarioAccumulator[calls.Length];
             for (int i = 0; i < scenarios.Length; ++i)
@@ -196,7 +188,7 @@ internal static class MetricsProcessor
             for (int i = 0; i < calls.Length; ++i)
             {
                 var item = calls[i];
-                var accumulator = new ScenarioAccumulator(item.Key, 0, _seconds, _start, sparseHistogram: true, isMeasuredCall: true);
+                var accumulator = new ScenarioAccumulator(item.Key, 0, _seconds, _start, sparseHistogram: true);
                 _byId.Add(item.Value, accumulator);
                 _calls[i] = accumulator;
             }
@@ -206,23 +198,6 @@ internal static class MetricsProcessor
         {
             if (!_byId.TryGetValue(m.ScenarioId, out ScenarioAccumulator item))
                 throw new InvalidDataException($"Unknown scenario ID {m.ScenarioId}.");
-
-            if (m.StartAt < _start)
-            {
-                if (item.IsMeasuredCall) ++_excludedCalls;
-                else ++_excludedScenarios;
-                // Excluded failures remain visible, without affecting stable statistics.
-                if (errorType != null)
-                {
-                    if (!_stabilizationErrors.TryGetValue(m.ScenarioId, out var errors))
-                    {
-                        errors = new StatisticsAccumulator(0, _stepStart, false);
-                        _stabilizationErrors.Add(m.ScenarioId, errors);
-                    }
-                    errors.RecordError(errorType, finishedAt);
-                }
-                return;
-            }
 
             StatisticsAccumulator destination = finishedAt < _end ? item.Normal : item.Tail;
             destination.Record(in m, finishedAt, item.Name, errorType);
@@ -241,34 +216,24 @@ internal static class MetricsProcessor
                 scenarios[i] = new ScenarioResult
                 {
                     Name = item.Name, Weight = item.Weight,
-                    Statistics = item.Normal.BuildExecutionStatistics(_seconds, _measurementSeconds),
+                    Statistics = item.Normal.BuildExecutionStatistics(_seconds),
                     CompletionTail = item.Tail.BuildCompletionTail()
                 };
             }
             MeasuredCallResult[] calls = _calls.Select(item => new MeasuredCallResult
             {
                 Name = item.Name,
-                Statistics = item.Normal.BuildExecutionStatistics(_seconds, _measurementSeconds),
+                Statistics = item.Normal.BuildExecutionStatistics(_seconds),
                 CompletionTail = item.Tail.BuildCompletionTail()
             }).ToArray();
             return new LoadTestStepResult
             {
                 StepNumber = _number, ParallelAmount = _workers,
-                StabilizationDuration = TimeSpan.FromSeconds(_stabilizationSeconds),
-                MeasurementDuration = TimeSpan.FromSeconds(_measurementSeconds),
+                MeasurementDuration = TimeSpan.FromSeconds(_seconds),
                 MeasurementStartedAtUtc = _utc,
-                OverallStatistics = overall.BuildExecutionStatistics(_seconds, _measurementSeconds),
+                OverallStatistics = overall.BuildExecutionStatistics(_seconds),
                 CompletionTail = tail.BuildCompletionTail(),
-                Scenarios = scenarios, MeasuredCalls = calls,
-                StabilizationScenarioCount = _excludedScenarios,
-                StabilizationMeasuredCallCount = _excludedCalls,
-                StabilizationErrors = _stabilizationErrors.SelectMany(pair =>
-                    pair.Value.BuildErrors().Select(error => new LoadStepError
-                    {
-                        Name = _byId[pair.Key].Name,
-                        IsMeasuredCall = _byId[pair.Key].IsMeasuredCall,
-                        Error = error
-                    })).ToArray()
+                Scenarios = scenarios, MeasuredCalls = calls
             };
         }
     }
@@ -391,16 +356,14 @@ internal static class MetricsProcessor
     {
         internal readonly string Name;
         internal readonly int Weight;
-        internal readonly bool IsMeasuredCall;
         internal readonly StatisticsAccumulator Normal;
         internal readonly StatisticsAccumulator Tail;
 
         internal ScenarioAccumulator(string name, int weight, int seconds, long start,
-            bool sparseHistogram = false, bool isMeasuredCall = false)
+            bool sparseHistogram = false)
         {
             Name = name;
             Weight = weight;
-            IsMeasuredCall = isMeasuredCall;
             Normal = new StatisticsAccumulator(seconds, start, true, sparseHistogram);
             Tail = new StatisticsAccumulator(0, start, false, sparseHistogram);
         }
@@ -543,9 +506,8 @@ internal static class MetricsProcessor
             }
         }
 
-        internal ExecutionStatistics BuildExecutionStatistics(int measurementSeconds, double? actualMeasurementSeconds = null)
+        internal ExecutionStatistics BuildExecutionStatistics(int measurementSeconds)
         {
-            double duration = actualMeasurementSeconds ?? measurementSeconds;
             long total = _success + _failed;
             SecondStatistics[] timeline = new SecondStatistics[measurementSeconds];
             double min = double.PositiveInfinity;
@@ -555,9 +517,8 @@ internal static class MetricsProcessor
             {
                 SecondBucket bucket = _timeline[i];
                 long count = bucket.SuccessCount + bucket.FailedCount;
-                double rate = count / Math.Min(1.0, duration - i);
-                min = Math.Min(min, rate);
-                max = Math.Max(max, rate);
+                min = Math.Min(min, count);
+                max = Math.Max(max, count);
                 timeline[i] = new SecondStatistics
                 {
                     Second = i + 1,
@@ -577,7 +538,7 @@ internal static class MetricsProcessor
                 FailureRate = total == 0 ? 0 : _failed * 100.0 / total,
                 Throughput = new ThroughputStatistics
                 {
-                    Mean = total / duration,
+                    Mean = total / (double)measurementSeconds,
                     Min = double.IsPositiveInfinity(min) ? 0 : min,
                     Peak = max
                 },

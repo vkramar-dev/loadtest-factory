@@ -440,11 +440,9 @@ public class MeasurementAccuracyTests
                 directory.FullName, consoleOutput: false, generateHtmlReport: false);
             long scenarios = result.Steps.Sum(step =>
                 step.OverallStatistics.TotalCount
-                + step.CompletionTail.TotalCount
-                + step.StabilizationScenarioCount);
+                + step.CompletionTail.TotalCount);
             long calls = result.Steps.Sum(step =>
-                step.MeasuredCalls.Sum(IndependentSupport.Accounted)
-                + step.StabilizationMeasuredCallCount);
+                step.MeasuredCalls.Sum(IndependentSupport.Accounted));
             double gapSeconds = (firstSeen.Skip(2).Min() - firstSeen.Take(2).Max()) / (double)Stopwatch.Frequency;
             
             Assert.Equal(executions, scenarios);

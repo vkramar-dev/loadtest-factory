@@ -50,14 +50,11 @@ public static partial class HtmlReportGenerator
             {
                 number = step.StepNumber,
                 workers = step.ParallelAmount,
-                stabilizationSeconds = step.StabilizationDuration.TotalSeconds,
                 measurementSeconds = step.MeasurementDuration.TotalSeconds,
                 startedAtUtc = step.MeasurementStartedAtUtc,
-                stabilizationScenarios = step.StabilizationScenarioCount,
-                stabilizationCalls = step.StabilizationMeasuredCallCount,
                 overall = ToStatistics(step.OverallStatistics),
                 tail = ToSteppedTail(step.CompletionTail),
-                timeline = ToSteppedTimeline(step.OverallStatistics.Timeline, step.MeasurementDuration.TotalSeconds),
+                timeline = ToSteppedTimeline(step.OverallStatistics.Timeline),
                 scenarios = step.Scenarios.Select(s => new
                 {
                     name = s.Name,
@@ -130,9 +127,6 @@ public static partial class HtmlReportGenerator
             foreach (var error in call.CompletionTail.Errors)
                 yield return ToSteppedError("Measured call", call.Name, "Completion tail", error);
         }
-        foreach (var item in step.StabilizationErrors)
-            yield return ToSteppedError(item.IsMeasuredCall ? "Measured call" : "Scenario",
-                item.Name, "Stabilization", item.Error);
     }
 
     private static object ToSteppedError(string kind, string name, string phase, ErrorStatistics error) => new
@@ -144,7 +138,7 @@ public static partial class HtmlReportGenerator
         lastSeconds = error.LastOccurrence.TotalSeconds
     };
 
-    private static object[] ToSteppedTimeline(IReadOnlyList<SecondStatistics> timeline, double durationSeconds)
+    private static object[] ToSteppedTimeline(IReadOnlyList<SecondStatistics> timeline)
     {
         if (timeline.Count == 0) return [];
         int groupSize = Math.Max(1, (timeline.Count + MaximumChartPoints - 1) / MaximumChartPoints);
@@ -153,7 +147,7 @@ public static partial class HtmlReportGenerator
         {
             int end = Math.Min(i + groupSize, timeline.Count);
             double from = timeline[i].Second - 1;
-            double to = Math.Min(durationSeconds, timeline[end - 1].Second);
+            double to = timeline[end - 1].Second;
             long count = 0, failed = 0;
             double ticks = 0;
             double? maxNs = null;
