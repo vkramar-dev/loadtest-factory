@@ -1,8 +1,8 @@
-# LoadTest Factory
+# LoadTest Engine
 
 **Load testing without complexity.**
 
-LoadTest Factory is a lightweight, dependency-free load testing library for .NET, designed to make performance testing simple and accessible.
+LoadTest Engine is a lightweight, dependency-free load testing library for .NET, designed to make performance testing simple and accessible.
 
 ## Goals
 
